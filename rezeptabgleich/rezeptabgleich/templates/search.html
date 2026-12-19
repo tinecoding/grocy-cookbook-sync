@@ -1,11 +1,30 @@
 {% extends "base.html" %}
 {% block title %}Rezepte finden{% endblock %}
 {% block content %}
+<style>
+  .sel { background:#fff; border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin:12px 0; }
+  .selhead { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .selhead h3 { margin:6px 0; font-size:16px; }
+  #q { width:100%; font-size:16px; padding:10px 12px; border-radius:8px; margin:6px 0; }
+  .chips { display:flex; gap:6px; margin:4px 0 8px; }
+  .chip { padding:4px 12px; border:1px solid var(--line); border-radius:14px; background:#fff; color:var(--fg); font-size:14px; }
+  .chip.on { border-color:var(--accent); color:var(--accent); font-weight:600; }
+  .plist { list-style:none; margin:0; padding:0; }
+  .plist li { display:flex; align-items:flex-start; gap:10px; padding:8px 4px; border-bottom:1px solid var(--line); }
+  .plist .pn { flex:1; min-width:0; }
+  .plist .pn strong { cursor:pointer; }
+  .plist .en { display:none; margin-top:4px; }
+  .plist .en input { width:100%; max-width:260px; font-size:16px; }
+  .plist li.on .en { display:block; }
+  .plist .add, .plist .rm { width:36px; height:36px; border-radius:18px; padding:0; font-size:18px; flex:none; }
+  .plist .rm { display:none; background:#fff; color:var(--fg); border:1px solid var(--line); }
+  .plist li.on .rm { display:inline-block; } .plist li.on .add { display:none; }
+  #pool { background:#fff; }
+  .soon { color:var(--warn); }
+</style>
 <h2>Rezepte zu deinem Bestand finden</h2>
-<p class="muted">Sucht bei Spoonacular nach Rezepten, für die möglichst wenig fehlt. Die Rezepte sind englisch,
-deshalb braucht jedes Produkt einmal einen englischen Namen. Vorschläge kommen aus einer eingebauten Liste, aus der
-Zutatenliste von Open Food Facts und notfalls aus einer Online-Übersetzung; prüf sie kurz, gemerkt wird beim Suchen.
-Bald ablaufende Produkte stehen oben.</p>
+<p class="muted">Zutaten aus dem Bestand suchen und antippen, dann „Rezepte suchen“. Spoonacular ist englisch,
+deshalb braucht jede gewählte Zutat einen englischen Namen; Vorschläge sind eingetragen, gemerkt wird beim Suchen.</p>
 {% if translate_note %}<p class="muted">{{ translate_note }}</p>{% endif %}
 {% if error %}<div class="flash">{{ error }}</div>{% endif %}
 {% if results %}
@@ -25,22 +44,83 @@ Bald ablaufende Produkte stehen oben.</p>
 </table>
 {% elif selected is not none and not error %}<p>Keine passenden Rezepte gefunden.</p>{% endif %}
 
-<form method="post">
-<div class="actions"><button>Suchen</button></div>
-<table>
-  <tr><th>Nehmen</th><th>Produkt</th><th>Englischer Name</th><th class="hide-sm">MHD</th></tr>
+<form method="post" id="sf">
+<section class="sel">
+  <div class="selhead"><h3>Deine Auswahl <span id="cnt" class="muted"></span></h3>
+    <button id="go">Rezepte suchen</button></div>
+  <ul id="chosen" class="plist"></ul>
+  <p id="empty" class="muted">Noch nichts ausgewählt. Unten eine Zutat suchen und antippen.</p>
+</section>
+
+<input type="search" id="q" placeholder="Zutat im Bestand suchen …" autocomplete="off" enterkeyhint="search">
+<div class="chips">
+  <button type="button" class="chip" data-f="bald">Bald ablaufend</button>
+  <button type="button" class="chip on" data-f="alle">Alle</button>
+</div>
+<ul id="pool" class="plist">
   {% for it in items %}
-  <tr>
-    <td><input type="checkbox" name="use" value="{{ it.product_id }}" {% if (selected is none and it.name_en) or (selected and it.product_id in selected) %}checked{% endif %}></td>
-    <td>{{ it.name }}</td>
-    <td><input name="en_{{ it.product_id }}" value="{{ it.name_en }}" placeholder="z. B. flour" class="nm">{% if it.name_en and not it.en_saved %} <span class="muted">Vorschlag{% if it.en_source == "online" %} (online übersetzt, bitte prüfen){% elif it.en_source %} ({{ it.en_source }}){% endif %}</span>{% endif %}</td>
-    <td class="hide-sm muted">{{ '' if it.best_before.startswith('2999') else it.best_before }}</td>
-  </tr>
+  {% set soon = (not it.best_before.startswith('2999')) and it.best_before <= soon_date %}
+  <li data-id="{{ it.product_id }}" data-s="{{ (it.name ~ ' ' ~ it.name_en) | lower }}" data-soon="{{ 1 if soon else 0 }}"
+      class="{{ 'on' if selected and it.product_id in selected }}">
+    <input type="checkbox" name="use" value="{{ it.product_id }}" hidden {{ 'checked' if selected and it.product_id in selected }}>
+    <button type="button" class="add" aria-label="hinzufügen">+</button>
+    <div class="pn"><strong>{{ it.name }}</strong>
+      {% if not it.best_before.startswith('2999') %}<span class="muted {{ 'soon' if soon }}">MHD {{ it.best_before[8:10] }}.{{ it.best_before[5:7] }}.</span>{% endif %}
+      <div class="en"><input name="en_{{ it.product_id }}" value="{{ it.name_en }}" placeholder="englischer Name, z. B. flour"
+          autocapitalize="off" autocorrect="off" spellcheck="false">
+        {% if it.name_en and not it.en_saved %}<span class="muted">Vorschlag{% if it.en_source == "online" %} (online, bitte prüfen){% elif it.en_source %} ({{ it.en_source }}){% endif %}</span>{% endif %}</div>
+    </div>
+    <button type="button" class="rm" aria-label="entfernen">✕</button>
+  </li>
   {% else %}
-  <tr><td colspan="4" class="muted">Laut Grocy ist nichts auf Lager.</td></tr>
+  <li class="muted">Laut Grocy ist nichts auf Lager.</li>
   {% endfor %}
-</table>
+</ul>
+<p id="none" class="muted" hidden>Keine passende Zutat im Bestand.</p>
 </form>
+<script>
+(() => {
+  const pool = document.getElementById('pool'), chosen = document.getElementById('chosen');
+  const q = document.getElementById('q'), cnt = document.getElementById('cnt');
+  let filter = 'alle';
+  const norm = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss');
+  function refresh() {
+    const term = norm(q.value.trim());
+    let shown = 0;
+    for (const li of pool.querySelectorAll('li[data-id]')) {
+      const ok = (!term || norm(li.dataset.s).includes(term)) && (filter === 'alle' || li.dataset.soon === '1');
+      li.hidden = !ok; if (ok) shown++;
+    }
+    document.getElementById('none').hidden = shown > 0 || !pool.querySelector('li[data-id]');
+    const n = chosen.children.length;
+    cnt.textContent = n ? '(' + n + ')' : '';
+    document.getElementById('empty').hidden = n > 0;
+  }
+  function choose(li, on) {
+    li.querySelector('input[name=use]').checked = on;
+    li.classList.toggle('on', on);
+    if (on) { chosen.appendChild(li); li.hidden = false; const en = li.querySelector('.en input'); if (!en.value) en.focus(); }
+    else { pool.appendChild(li); sortPool(); }
+    refresh();
+  }
+  const order = [...pool.querySelectorAll('li[data-id]')].map(li => li.dataset.id);
+  function sortPool() { order.forEach(id => { const li = pool.querySelector('li[data-id="' + id + '"]'); if (li) pool.appendChild(li); }); }
+  for (const li of [...pool.querySelectorAll('li[data-id]')]) {
+    if (li.classList.contains('on')) chosen.appendChild(li);
+    li.querySelector('.add').addEventListener('click', () => { choose(li, true); if (q.value) { q.value = ''; q.focus(); } });
+    li.querySelector('.rm').addEventListener('click', () => choose(li, false));
+    li.querySelector('.pn strong').addEventListener('click', () => { if (!li.classList.contains('on')) li.querySelector('.add').click(); });
+  }
+  q.addEventListener('input', refresh);
+  q.addEventListener('keydown', e => {                     // Enter: ersten Treffer übernehmen statt abschicken
+    if (e.key === 'Enter') { e.preventDefault(); const first = [...pool.children].find(li => li.dataset.id && !li.hidden);
+      if (first && q.value.trim()) first.querySelector('.add').click(); }
+  });
+  for (const b of document.querySelectorAll('.chips .chip')) b.addEventListener('click', () => {
+    filter = b.dataset.f; document.querySelectorAll('.chips .chip').forEach(x => x.classList.toggle('on', x === b)); refresh(); });
+  refresh();
+})();
+</script>
 <p class="muted">Rezeptdaten: <a href="https://spoonacular.com/food-api" target="_blank" rel="noopener">spoonacular API</a> ·
 Zutatennamen: <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>
 (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>) ·

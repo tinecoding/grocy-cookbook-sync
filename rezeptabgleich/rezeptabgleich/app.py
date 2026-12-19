@@ -190,15 +190,18 @@ def create_app(cfg: Config | None = None, cookbook=None, grocy=None, store=None,
         results, error, selected = [], None, None
         if request.method == "POST":
             f = request.form
+            selected = {int(x) for x in f.getlist("use")}
             for it in items:
+                if it["product_id"] not in selected:
+                    continue                      # nur ausgewählte Zutaten übernehmen und merken
                 en = (f.get(f"en_{it['product_id']}") or "").strip()
                 if en and en != names.get(it["product_id"]):
                     store.set_english_name(it["product_id"], en)
+                    it["en_saved"], it["en_source"] = True, ""
                 it["name_en"] = en
-            selected = {int(x) for x in f.getlist("use")}
             ingredients = [it["name_en"] for it in items if it["product_id"] in selected and it["name_en"]]
             if not ingredients:
-                error = "Bitte mindestens ein Produkt mit englischem Namen auswählen."
+                error = "Bitte mindestens eine Zutat mit englischem Namen hinzufügen."
             else:
                 try:
                     results = spoon.find_by_ingredients(ingredients)
@@ -206,7 +209,10 @@ def create_app(cfg: Config | None = None, cookbook=None, grocy=None, store=None,
                     error = str(e)
             for r in results:
                 r["page"] = spoonacular_page(r)
+        import datetime as dt
+        soon_date = (dt.date.today() + dt.timedelta(days=3)).isoformat()
         return render_template("search.html", items=items, results=results, error=error, selected=selected,
+                               soon_date=soon_date,
                                translate_note=translator.last_error if translator else "")
 
     @app.post("/suche/import/<int:recipe_id>")
