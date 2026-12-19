@@ -164,3 +164,120 @@ def import_url(cb: "CookbookWebDAV", url: str, timeout: int = 60) -> dict:
                                   f"(HTTP {r.status_code}): {msg}")
     return body if isinstance(body, dict) else {}
 
+
+
+# --- Rezept selbst von der Originalseite holen --------------------------------------------------
+# Hintergrund: Beim Cookbook-Import lädt der Nextcloud-Server die Seite selbst; manche Seiten lehnen das ab
+# (z. B. foodista.com mit HTTP 429). Die App liest deshalb die Originalseite selbst, nimmt das dort
+# eingebettete schema.org-Rezept (JSON-LD, dieselbe Quelle, die Cookbook beim Import auswertet) und legt
+# es über POST /api/v1/recipes an (RecipeImplementation::create -> RecipeService::addRecipe; Antwort:
+# ID des neuen Rezeptordners, 409 bei gleichem Namen, 422 ohne Namen).
+# Inhalte von Spoonacular selbst werden NICHT gespeichert: deren Nutzungsbedingungen erlauben dauerhaft
+# nur ID, Titel und Bild-URL (spoonacular.com/food-api/terms).
+
+BROWSER_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) "
+                  "Version/18.0 Safari/605.1.15",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "de-DE,de;q=0.9,en;q=0.8",
+}
+
+
+def _ld_json_blocks(html: str) -> list:
+    from html.parser import HTMLParser
+
+    class P(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.inside, self.buf, self.out = False, [], []
+
+        def handle_starttag(self, tag, attrs):
+            if tag == "script" and (dict(attrs).get("type") or "").lower().startswith("application/ld+json"):
+                self.inside, self.buf = True, []
+
+        def handle_data(self, data):
+            if self.inside:
+                self.buf.append(data)
+
+        def handle_endtag(self, tag):
+            if tag == "script" and self.inside:
+                self.inside = False
+                try:
+                    self.out.append(json.loads("".join(self.buf)))
+                except ValueError:
+                    pass
+
+    p = P()
+    p.feed(html)
+    return p.out
+
+
+def _is_recipe(obj) -> bool:
+    t = obj.get("@type") if isinstance(obj, dict) else None
+    return t == "Recipe" or (isinstance(t, list) and "Recipe" in t)
+
+
+def find_recipe(blocks) -> dict | None:
+    stack = list(blocks)
+    while stack:
+        x = stack.pop(0)
+        if isinstance(x, list):
+            stack.extend(x)
+        elif isinstance(x, dict):
+            if _is_recipe(x):
+                return x
+            if "@graph" in x:
+                stack.extend(x["@graph"] if isinstance(x["@graph"], list) else [x["@graph"]])
+    return None
+
+
+def recipe_from_page(url: str, session=None, timeout: int = 25) -> dict:
+    s = session or requests.Session()
+    try:
+        r = s.get(url, headers=BROWSER_HEADERS, timeout=timeout)
+    except requests.RequestException as e:
+        raise CookbookImportError(f"Seite {url} nicht erreichbar: {e}") from e
+    if r.status_code == 429:
+        wait = r.headers.get("Retry-After")
+        raise CookbookImportError(f"{urlparse(url).netloc} bremst gerade Abrufe (HTTP 429)"
+                                  + (f", erneut in {wait} Sekunden versuchen." if wait else ", später erneut versuchen."))
+    if r.status_code >= 400:
+        raise CookbookImportError(f"{urlparse(url).netloc} lieferte HTTP {r.status_code}.")
+    r.encoding = r.encoding or r.apparent_encoding
+    rec = find_recipe(_ld_json_blocks(r.text))
+    if not rec or not rec.get("name"):
+        raise CookbookImportError(f"Auf {urlparse(url).netloc} ist kein maschinenlesbares Rezept (schema.org) eingebettet.")
+    rec = {k: v for k, v in rec.items() if not k.startswith("@") or k == "@type"}
+    rec["@context"] = "http://schema.org"
+    rec["@type"] = "Recipe"
+    rec["url"] = url
+    rec.pop("id", None)
+    return rec
+
+
+def create_recipe(cb: "CookbookWebDAV", data: dict, timeout: int = 60) -> str:
+    r = cb.s.post(cb.nc_url + "/index.php/apps/cookbook/api/v1/recipes", json=data,
+                  headers={"Accept": "application/json", "OCS-APIRequest": "true"}, timeout=timeout)
+    try:
+        body = r.json()
+    except ValueError:
+        body = None
+    if r.status_code >= 400:
+        msg = body.get("msg") if isinstance(body, dict) else (body if isinstance(body, str) else r.text[:200])
+        if r.status_code == 409:
+            raise CookbookImportError(f"„{data.get('name')}“ gibt es in Cookbook schon.")
+        raise CookbookImportError(f"Cookbook hat das Rezept nicht angelegt (HTTP {r.status_code}): {msg}")
+    return str(body)
+
+
+def import_recipe(cb: "CookbookWebDAV", url: str, session=None) -> dict:
+    """Erst selbst von der Originalseite holen und anlegen; geht das nicht, Cookbooks eigenen Import versuchen."""
+    try:
+        data = recipe_from_page(url, session=session)
+    except CookbookImportError as own:
+        try:
+            return import_url(cb, url)
+        except CookbookImportError as theirs:
+            raise CookbookImportError(f"{own} Cookbooks eigener Import ging auch nicht: {theirs}") from theirs
+    new_id = create_recipe(cb, data)
+    return {"name": data.get("name"), "id": new_id}

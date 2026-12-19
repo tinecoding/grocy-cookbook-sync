@@ -217,7 +217,8 @@ def create_app(cfg: Config | None = None, cookbook=None, grocy=None, store=None,
 
     @app.post("/suche/import/<int:recipe_id>")
     def search_import(recipe_id):
-        from .cookbook import CookbookImportError, import_url
+        from . import cookbook as cbmod
+        from .cookbook import CookbookImportError
         if spoon is None:
             abort(404)
         try:
@@ -225,7 +226,7 @@ def create_app(cfg: Config | None = None, cookbook=None, grocy=None, store=None,
             url = info.get("sourceUrl") or info.get("spoonacularSourceUrl")
             if not url:
                 raise CookbookImportError("Spoonacular nennt für dieses Rezept keine Quelle.")
-            rec = import_url(cookbook, url)
+            rec = cbmod.import_recipe(cookbook, url)
             flash(f"„{rec.get('name') or info.get('title')}“ ist in Cookbook angelegt und steht unten zum Abgleich bereit.")
             cache["t"] = 0.0
             return redirect(url_for("index"))

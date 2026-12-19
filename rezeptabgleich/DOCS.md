@@ -32,6 +32,13 @@ dann die Online-Übersetzung. Ein Vorschlag wird erst gemerkt, wenn du mit ihm s
 
 Änderungen an den Optionen gelten nach einem Neustart der App.
 
+## Rezept aus der Suche übernehmen
+
+„In Cookbook übernehmen“ holt das Rezept von der Originalseite, die Spoonacular als Quelle nennt: Die App lädt die
+Seite selbst, liest das dort eingebettete schema.org-Rezept und legt es über die Cookbook-API an (Originaladresse
+steht im Rezept). Klappt das nicht, versucht sie Cookbooks eigenen Import. Rezepttexte von Spoonacular selbst werden
+nicht gespeichert, das erlauben deren Nutzungsbedingungen nicht. Bremst eine Seite Abrufe (HTTP 429), später erneut versuchen.
+
 ## Kochbar
 
 Unter **Kochbar** stehen die nach Grocy übertragenen Rezepte, die mit dem aktuellen Bestand gehen, dazu
