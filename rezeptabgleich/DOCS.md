@@ -30,6 +30,14 @@ dann die Online-Übersetzung. Ein Vorschlag wird erst gemerkt, wenn du mit ihm s
 
 Änderungen an den Optionen gelten nach einem Neustart der App.
 
+## Einkauf nachtragen
+
+Unter **Einkauf** stehen alle Bestandseinträge eines Tages (Standard heute, Pfeile oder Schnellwahl für andere Tage)
+mit Preis, MHD und Lagerort zum direkten Bearbeiten. Der Preis lässt sich als Gesamtpreis der Zeile (wie auf dem
+Kassenbon) oder je Einheit eingeben; Grocy speichert ihn je Bestandseinheit, die App rechnet um. Gespeichert werden
+nur geänderte Zeilen, alle übrigen Angaben des Eintrags (Menge, Markt, Notiz, geöffnet, Kaufdatum) bleiben erhalten.
+Es erscheint nur, was noch auf Lager ist.
+
 ## Daten
 
 Die Datenbank mit den gemerkten Zuordnungen liegt im Konfigurationsordner der App

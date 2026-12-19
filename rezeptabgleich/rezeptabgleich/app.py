@@ -231,6 +231,36 @@ def create_app(cfg: Config | None = None, cookbook=None, grocy=None, store=None,
             flash(f"Übernahme fehlgeschlagen: {e}")
             return redirect(url_for("search"))
 
+    @app.route("/einkauf", methods=["GET", "POST"])
+    def purchases():
+        import datetime as dt
+        from . import einkauf
+        today = dt.date.today()
+        day = request.values.get("tag") or today.isoformat()
+        try:
+            dt.date.fromisoformat(day)
+        except ValueError:
+            day = today.isoformat()
+        mode = request.values.get("preis") or request.cookies.get("ra_preis") or "gesamt"
+        mode = mode if mode in ("gesamt", "einheit") else "gesamt"
+        if request.method == "POST":
+            n, errors = einkauf.save_changes(grocy, request.form, mode)
+            for e in errors:
+                flash(e)
+            flash(f"{n} Eintrag/Einträge gespeichert." if n else "Nichts geändert.")
+            resp = redirect(url_for("purchases", tag=day, preis=mode))
+            resp.set_cookie("ra_preis", mode, max_age=365 * 24 * 3600, samesite="Lax")
+            return resp
+        rows = einkauf.day_entries(grocy, day)
+        locations = sorted(grocy.locations(), key=lambda x: str(x.get("name", "")).lower())
+        d = dt.date.fromisoformat(day)
+        return render_template("einkauf.html", rows=rows, day=day, mode=mode, locations=locations,
+                               prev_day=(d - dt.timedelta(days=1)).isoformat(),
+                               next_day=(d + dt.timedelta(days=1)).isoformat(),
+                               recent=einkauf.recent_days(grocy, today), today=today.isoformat(),
+                               fmt_price=einkauf.fmt_price,
+                               sum_total=sum(r["total"] for r in rows if r["total"] is not None))
+
     @app.get("/api/kochbar")
     def cookable():
         """Für Home Assistant: welche übertragenen Rezepte sind mit dem aktuellen Bestand kochbar?"""

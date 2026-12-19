@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Einkauf {{ day }}{% endblock %}
+{% block content %}
+<style>
+  .daynav { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
+  .daynav a.btn, .daynav button { padding:6px 12px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin:0 0 12px; }
+  .chip { padding:2px 10px; border:1px solid var(--line); border-radius:12px; font-size:13px; text-decoration:none; color:var(--fg); background:#fff; }
+  .chip.on { border-color:var(--accent); color:var(--accent); font-weight:600; }
+  input.price { width:90px; text-align:right; }
+  .ek td { vertical-align:middle; }
+  .savebar { position:sticky; bottom:0; background:var(--bg); padding:10px 0; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  .changed { background:#fffbeb; }
+  @media (max-width: 700px) {
+    .ek tr.head { display:none; }
+    .ek, .ek tbody, .ek tr, .ek td { display:block; width:100%; }
+    .ek tr { border-bottom:1px solid var(--line); padding:8px 4px; }
+    .ek td { border:0; padding:3px 6px; }
+    .ek td[data-l]::before { content:attr(data-l); display:inline-block; width:80px; color:var(--muted); font-size:13px; }
+    .ek input, .ek select { font-size:16px; }      /* iOS zoomt sonst beim Antippen */
+    input.price { width:110px; }
+  }
+</style>
+<h2>Einkauf nachtragen</h2>
+<form method="get" class="daynav">
+  <a class="btn secondary" href="{{ url_for('purchases', tag=prev_day, preis=mode) }}" style="background:#fff;color:var(--fg);border:1px solid var(--line)">‹</a>
+  <input type="date" name="tag" value="{{ day }}" onchange="this.form.submit()">
+  <a class="btn secondary" href="{{ url_for('purchases', tag=next_day, preis=mode) }}" style="background:#fff;color:var(--fg);border:1px solid var(--line)">›</a>
+  {% if day != today %}<a href="{{ url_for('purchases', preis=mode) }}">heute</a>{% endif %}
+  <input type="hidden" name="preis" value="{{ mode }}">
+</form>
+{% if recent %}<div class="chips">{% for d in recent[:10] %}<a class="chip {{ 'on' if d == day }}" href="{{ url_for('purchases', tag=d, preis=mode) }}">{{ d[8:10] }}.{{ d[5:7] }}.</a>{% endfor %}</div>{% endif %}
+
+{% if rows %}
+<form method="post" id="ek">
+<input type="hidden" name="tag" value="{{ day }}">
+<p class="muted">Preis eingeben als
+  <label><input type="radio" name="preis" value="gesamt" {{ 'checked' if mode == 'gesamt' }} onchange="location='{{ url_for('purchases', tag=day, preis='gesamt') }}'"> Gesamtpreis der Zeile (wie auf dem Kassenbon)</label>
+  <label><input type="radio" name="preis" value="einheit" {{ 'checked' if mode == 'einheit' }} onchange="location='{{ url_for('purchases', tag=day, preis='einheit') }}'"> Preis je Einheit</label>
+</p>
+<table class="ek">
+  <tr class="head"><th>Produkt</th><th>Menge</th><th>Preis €</th><th>MHD</th><th>Lagerort</th></tr>
+  {% for r in rows %}
+  <tr>
+    <td><strong>{{ r.name }}</strong>
+      <input type="hidden" name="entry" value="{{ r.id }}">
+      <input type="hidden" name="name_{{ r.id }}" value="{{ r.name }}">
+      <input type="hidden" name="amount_{{ r.id }}" value="{{ r.amount }}">
+      {% set shown = fmt_price(r.total) if mode == 'gesamt' else fmt_price(r.price, 4) %}
+      <input type="hidden" name="shown_price_{{ r.id }}" value="{{ shown }}">
+      <input type="hidden" name="orig_bbd_{{ r.id }}" value="{{ r.best_before }}">
+      <input type="hidden" name="orig_loc_{{ r.id }}" value="{{ r.location_id }}"></td>
+    <td data-l="Menge">{{ r.amount_text }} {{ r.unit }}</td>
+    <td data-l="Preis €"><input class="price" name="price_{{ r.id }}" inputmode="decimal" autocomplete="off"
+        value="{{ shown }}" placeholder="0,00">
+      {% if r.amount != 1 and r.price is not none %}<span class="muted">{% if mode == 'gesamt' %}{{ fmt_price(r.price, 4) }} je Einheit{% else %}= {{ fmt_price(r.total) }} gesamt{% endif %}</span>{% endif %}</td>
+    <td data-l="MHD"><input type="date" name="bbd_{{ r.id }}" value="{{ r.best_before }}">{% if r.never %} <span class="muted">läuft nie ab</span>{% endif %}</td>
+    <td data-l="Lagerort"><select name="loc_{{ r.id }}">
+      {% for l in locations %}<option value="{{ l.id }}" {{ 'selected' if l.id|int == r.location_id }}>{{ l.name }}</option>{% endfor %}
+    </select></td>
+  </tr>
+  {% endfor %}
+</table>
+<div class="savebar"><button>Speichern</button>
+  <span class="muted">{{ rows|length }} Einträge{% if sum_total %} · bisher {{ fmt_price(sum_total) }} € erfasst{% endif %}. Gespeichert werden nur geänderte Zeilen.</span></div>
+</form>
+<script>
+  // Geänderte Zeilen markieren; Enter im Preisfeld springt zum nächsten Preis statt abzuschicken
+  const f = document.getElementById('ek');
+  f.addEventListener('input', e => { const tr = e.target.closest('tr'); if (tr) tr.classList.add('changed'); });
+  const prices = [...f.querySelectorAll('input.price')];
+  prices.forEach((p, i) => p.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); (prices[i + 1] || f.querySelector('button')).focus(); }
+  }));
+</script>
+{% else %}
+<p>Für diesen Tag hat Grocy keine Einträge, die noch auf Lager sind.</p>
+{% endif %}
+{% endblock %}

@@ -57,5 +57,14 @@ class GrocyClient:
         """Aktueller Bestand: product_id, amount, best_before_date, product{...} (GET /stock)."""
         return self._req("GET", "/stock")
 
+    def stock_entry(self, entry_id: int) -> dict:
+        """Einzelner Bestandseintrag (GET /stock/entry/{entryId})."""
+        return self._req("GET", f"/stock/entry/{int(entry_id)}")
+
+    def edit_stock_entry(self, entry_id: int, data: dict):
+        """PUT /stock/entry/{entryId}. Achtung: Grocy setzt jedes weggelassene Feld zurück
+        (StockApiController::EditStockEntry), daher immer den vollständigen Eintrag schicken."""
+        return self._req("PUT", f"/stock/entry/{int(entry_id)}", json=data)
+
     def system_info(self):
         return self._req("GET", "/system/info")
