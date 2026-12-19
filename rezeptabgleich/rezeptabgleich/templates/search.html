@@ -3,8 +3,10 @@
 {% block content %}
 <h2>Rezepte zu deinem Bestand finden</h2>
 <p class="muted">Sucht bei Spoonacular nach Rezepten, für die möglichst wenig fehlt. Die Rezepte sind englisch,
-deshalb braucht jedes Produkt einmal einen englischen Namen (Vorschläge sind eingetragen, gemerkt wird beim Suchen).
+deshalb braucht jedes Produkt einmal einen englischen Namen. Vorschläge kommen aus einer eingebauten Liste, aus der
+Zutatenliste von Open Food Facts und notfalls aus einer Online-Übersetzung; prüf sie kurz, gemerkt wird beim Suchen.
 Bald ablaufende Produkte stehen oben.</p>
+{% if translate_note %}<p class="muted">{{ translate_note }}</p>{% endif %}
 {% if error %}<div class="flash">{{ error }}</div>{% endif %}
 {% if results %}
 <h3>Vorschläge</h3>
@@ -31,7 +33,7 @@ Bald ablaufende Produkte stehen oben.</p>
   <tr>
     <td><input type="checkbox" name="use" value="{{ it.product_id }}" {% if (selected is none and it.name_en) or (selected and it.product_id in selected) %}checked{% endif %}></td>
     <td>{{ it.name }}</td>
-    <td><input name="en_{{ it.product_id }}" value="{{ it.name_en }}" placeholder="z. B. flour" class="nm">{% if it.name_en and not it.en_saved %} <span class="muted">Vorschlag</span>{% endif %}</td>
+    <td><input name="en_{{ it.product_id }}" value="{{ it.name_en }}" placeholder="z. B. flour" class="nm">{% if it.name_en and not it.en_saved %} <span class="muted">Vorschlag{% if it.en_source == "online" %} (online übersetzt, bitte prüfen){% elif it.en_source %} ({{ it.en_source }}){% endif %}</span>{% endif %}</td>
     <td class="hide-sm muted">{{ '' if it.best_before.startswith('2999') else it.best_before }}</td>
   </tr>
   {% else %}
@@ -39,5 +41,8 @@ Bald ablaufende Produkte stehen oben.</p>
   {% endfor %}
 </table>
 </form>
-<p class="muted">Rezeptdaten: <a href="https://spoonacular.com/food-api" target="_blank" rel="noopener">spoonacular API</a></p>
+<p class="muted">Rezeptdaten: <a href="https://spoonacular.com/food-api" target="_blank" rel="noopener">spoonacular API</a> ·
+Zutatennamen: <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>
+(<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>) ·
+Online-Übersetzung: <a href="https://mymemory.translated.net" target="_blank" rel="noopener">MyMemory</a></p>
 {% endblock %}

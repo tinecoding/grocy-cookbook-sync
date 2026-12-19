@@ -27,6 +27,7 @@ MAPPING = {
     "api_user": "RA_UI_USER",
     "api_password": "RA_UI_PASSWORD",
     "spoonacular_api_key": "SPOONACULAR_API_KEY",
+    "translation_email": "RA_TRANSLATION_EMAIL",
 }
 
 
@@ -37,6 +38,7 @@ def apply(options: dict, env=os.environ, config_dir: str = CONFIG_DIR):
             continue
         env[var] = str(v)
     env["NC_VERIFY"] = "true" if options.get("nextcloud_verify_tls", True) else "false"
+    env["RA_ONLINE_TRANSLATION"] = "true" if options.get("online_translation", True) else "false"
     env["RA_HOST"] = "0.0.0.0"
     env["RA_PORT"] = "8088"
     env["RA_INGRESS_PORT"] = "8099"

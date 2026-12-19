@@ -19,6 +19,14 @@ Auch Nicht-Admin-Benutzer sehen den Eintrag (`panel_admin: false`).
 | sync_time | Uhrzeit des täglichen automatischen Abgleichs, z. B. `03:30` |
 | api_user / api_password | Zugang für den HA-Sensor „Jetzt kochbar“ |
 | spoonacular_api_key | optional: schaltet „Rezepte finden“ frei |
+| online_translation | an: Produktnamen, die weder die eingebaute Liste noch Open Food Facts kennt, werden bei MyMemory übersetzt (dabei geht der Produktname an den Dienst). Aus: nur Liste und Open Food Facts |
+| translation_email | optional: E-Mail für MyMemory, hebt das Tageslimit von 5000 auf 50000 Zeichen |
+
+### Englische Namen für die Rezeptsuche
+
+Die Vorschläge kommen in dieser Reihenfolge: eingebaute Liste, Zutatenliste von Open Food Facts
+(einmal geladen und 30 Tage im Konfigurationsordner als `off-ingredients.txt` gespeichert, danach lokal durchsucht),
+dann die Online-Übersetzung. Ein Vorschlag wird erst gemerkt, wenn du mit ihm suchst; ändern kannst du ihn jederzeit.
 
 Änderungen an den Optionen gelten nach einem Neustart der App.
 

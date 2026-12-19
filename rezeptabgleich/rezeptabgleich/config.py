@@ -49,6 +49,8 @@ class Config:
     ingress_port: int = 0         # >0: Betrieb als Home-Assistant-App, Oberfläche über Ingress auf diesem Port
     spoonacular_api_key: str = ""  # optional: externe Rezeptsuche
     sync_time: str = ""           # "HH:MM": nächtlichen Abgleich im Webprozess selbst starten (HA-App)
+    online_translation: bool = True   # Produktnamen, die Open Food Facts nicht kennt, bei MyMemory übersetzen
+    translation_email: str = ""   # optional: E-Mail für MyMemory (50000 statt 5000 Zeichen am Tag)
 
     @classmethod
     def from_env(cls) -> "Config":
@@ -79,4 +81,6 @@ class Config:
             ingress_port=int(e.get("RA_INGRESS_PORT", "0") or 0),
             sync_time=e.get("RA_SYNC_TIME", ""),
             spoonacular_api_key=e.get("SPOONACULAR_API_KEY", ""),
+            online_translation=_verify(e.get("RA_ONLINE_TRANSLATION", "true")) is True,
+            translation_email=e.get("RA_TRANSLATION_EMAIL", ""),
         )

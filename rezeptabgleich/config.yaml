@@ -1,6 +1,6 @@
 name: "Rezept-Abgleich"
 description: "Nextcloud-Cookbook-Rezepte mit dem Grocy-Bestand abgleichen"
-version: "1.0.1"
+version: "1.1.0"
 slug: "rezeptabgleich"
 init: false
 arch:
@@ -26,6 +26,7 @@ options:
   grocy_api_key: ""
   default_location_id: 1
   sync_time: "03:30"
+  online_translation: true
 schema:
   nextcloud_url: url
   nextcloud_user: str
@@ -41,3 +42,5 @@ schema:
   api_user: "str?"
   api_password: "password?"
   spoonacular_api_key: "password?"
+  online_translation: bool
+  translation_email: "email?"

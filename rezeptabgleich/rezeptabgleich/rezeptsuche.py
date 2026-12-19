@@ -52,18 +52,26 @@ DE_EN = {
 }
 
 
-def suggest_english(name: str) -> str:
+def suggest_exact(name: str) -> str:
+    """Eingebaute Liste: ganzer Name oder ein einzelnes Wort ("Weizenmehl Type 550" -> "weizenmehl")."""
     n = name.lower().strip()
-    if n in DE_EN:
-        return DE_EN[n]
-    words = n.split()
-    for w in [n] + words:                      # "Weizenmehl Type 550" -> "weizenmehl"
+    for w in [n] + n.split():
         if w in DE_EN:
             return DE_EN[w]
-    for de, en in DE_EN.items():               # Komposita: "Vollmilch" endet auf "milch"
+    return ""
+
+
+def suggest_compound(name: str) -> str:
+    """Eingebaute Liste als Wortende: "Vollmilch" endet auf "milch"."""
+    n = name.lower().strip()
+    for de, en in DE_EN.items():
         if len(de) >= 4 and n.endswith(de):
             return en
     return ""
+
+
+def suggest_english(name: str) -> str:
+    return suggest_exact(name) or suggest_compound(name)
 
 
 class SpoonacularError(RuntimeError):
@@ -106,8 +114,12 @@ def spoonacular_page(recipe: dict) -> str:
     return f"https://spoonacular.com/recipes/{slug}-{int(recipe['id'])}"
 
 
-def pantry(stock: list[dict], english: dict[int, str]) -> list[dict]:
-    """Bestand für die Suche aufbereiten: bald ablaufende Produkte zuerst."""
+def pantry(stock: list[dict], english: dict[int, str], translate=None) -> list[dict]:
+    """Bestand für die Suche aufbereiten: bald ablaufende Produkte zuerst.
+
+    Reihenfolge der Vorschläge: gemerkter Name, eingebaute Liste (ganzes Wort), translate
+    (Open Food Facts / online, Funktion: Namen -> {name: (englisch, Quelle)}), eingebaute Liste als Wortende.
+    """
     out = []
     for e in stock:
         try:
@@ -119,8 +131,22 @@ def pantry(stock: list[dict], english: dict[int, str]) -> list[dict]:
         pid = int(e.get("product_id") or p.get("id"))
         name = p.get("name") or str(pid)
         bbd = str(e.get("best_before_date") or "2999-12-31")
-        en = english.get(pid) or suggest_english(name)
+        if pid in english:
+            en, src = english[pid], ""
+        else:
+            en = suggest_exact(name)
+            src = "Liste" if en else ""
         out.append({"product_id": pid, "name": name, "best_before": bbd,
-                    "name_en": en, "en_saved": pid in english})
+                    "name_en": en, "en_saved": pid in english, "en_source": src})
+    if translate:
+        open_names = list(dict.fromkeys(it["name"] for it in out if not it["name_en"]))
+        found = translate(open_names) if open_names else {}
+        for it in out:
+            if not it["name_en"] and it["name"] in found:
+                it["name_en"], it["en_source"] = found[it["name"]]
+    for it in out:
+        if not it["name_en"]:
+            it["name_en"] = suggest_compound(it["name"])
+            it["en_source"] = "Liste" if it["name_en"] else ""
     out.sort(key=lambda x: (x["best_before"], x["name"].lower()))
     return out

@@ -11,12 +11,14 @@ from .cookbook import CookbookWebDAV, Recipe
 from .core import GrocyData, create_product, resolve_lines, status, transfer
 from .grocy import GrocyClient, GrocyError
 from .ingress import INGRESS_CLIENT, IngressPrefix
-from .rezeptsuche import Spoonacular, SpoonacularError, pantry, spoonacular_page
+from .rezeptsuche import Spoonacular, SpoonacularError, pantry, spoonacular_page, suggest_compound
+from .uebersetzung import Translator
 from .parser import normalize
 from .store import Store
 
 
-def create_app(cfg: Config | None = None, cookbook=None, grocy=None, store=None, spoon=None) -> Flask:
+def create_app(cfg: Config | None = None, cookbook=None, grocy=None, store=None, spoon=None,
+               translator=None) -> Flask:
     cfg = cfg or Config.from_env()
     app = Flask(__name__)
     app.secret_key = cfg.secret_key
@@ -32,6 +34,10 @@ def create_app(cfg: Config | None = None, cookbook=None, grocy=None, store=None,
     if spoon is None and cfg.spoonacular_api_key:
         spoon = Spoonacular(cfg.spoonacular_api_key)
     app.jinja_env.globals["search_enabled"] = spoon is not None
+    if translator is None and spoon is not None:
+        import os
+        translator = Translator(os.path.dirname(os.path.abspath(cfg.db_path)),
+                                online=cfg.online_translation, email=cfg.translation_email)
 
     def recipes(force: bool = False) -> list[Recipe]:
         if force or time.time() - cache["t"] > 60:
@@ -179,7 +185,8 @@ def create_app(cfg: Config | None = None, cookbook=None, grocy=None, store=None,
         if spoon is None:
             return render_template("error.html", message="Für die Rezeptsuche fehlt der Spoonacular-API-Schlüssel."), 404
         names = store.english_names()
-        items = pantry(grocy.stock(), names)
+        translate = (lambda ns: translator.suggest_many(ns, fallback=suggest_compound)) if translator else None
+        items = pantry(grocy.stock(), names, translate)
         results, error, selected = [], None, None
         if request.method == "POST":
             f = request.form
@@ -199,7 +206,8 @@ def create_app(cfg: Config | None = None, cookbook=None, grocy=None, store=None,
                     error = str(e)
             for r in results:
                 r["page"] = spoonacular_page(r)
-        return render_template("search.html", items=items, results=results, error=error, selected=selected)
+        return render_template("search.html", items=items, results=results, error=error, selected=selected,
+                               translate_note=translator.last_error if translator else "")
 
     @app.post("/suche/import/<int:recipe_id>")
     def search_import(recipe_id):
