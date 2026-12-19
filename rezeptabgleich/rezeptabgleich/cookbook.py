@@ -113,16 +113,26 @@ def import_url(cb: "CookbookWebDAV", url: str, timeout: int = 60) -> dict:
 
     Cookbook antwortet bei Erfolg mit dem Rezept als JSON, mit 409 wenn es das Rezept schon gibt
     und mit 400, wenn die Seite nicht gelesen werden konnte (lib/Controller/Implementation/RecipeImplementation.php).
+    Die veröffentlichten Versionen (bis v0.11.12) schicken die Fehlermeldung bei 400 als reinen JSON-String,
+    die Entwicklungsfassung (master) als {"msg": ...}; beides wird hier verstanden.
     """
     r = cb.s.post(cb.nc_url + "/index.php/apps/cookbook/api/v1/import", json={"url": url},
                   headers={"Accept": "application/json", "OCS-APIRequest": "true"}, timeout=timeout)
     try:
         body = r.json()
     except ValueError:
-        body = {}
-    if r.status_code == 409:
-        raise CookbookImportError("Dieses Rezept gibt es in Cookbook schon.")
+        body = None
     if r.status_code >= 400:
-        raise CookbookImportError(f"Cookbook-Import fehlgeschlagen (HTTP {r.status_code}): {body.get('msg', r.text[:200])}")
-    return body
+        if isinstance(body, dict):
+            msg = body.get("msg") or ""
+        elif isinstance(body, str):
+            msg = body
+        else:
+            msg = ""
+        msg = (msg or r.text or "").strip()[:300] or "keine Begründung von Cookbook"
+        if r.status_code == 409:
+            raise CookbookImportError(f"Dieses Rezept gibt es in Cookbook schon ({msg}).")
+        raise CookbookImportError(f"Cookbook konnte das Rezept von {url} nicht übernehmen "
+                                  f"(HTTP {r.status_code}): {msg}")
+    return body if isinstance(body, dict) else {}
 

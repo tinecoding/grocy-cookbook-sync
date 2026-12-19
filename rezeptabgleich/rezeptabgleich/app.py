@@ -218,6 +218,10 @@ def create_app(cfg: Config | None = None, cookbook=None, grocy=None, store=None,
         except (SpoonacularError, CookbookImportError, OSError) as e:
             flash(str(e))
             return redirect(url_for("search"))
+        except Exception as e:                # nichts soll hier als Serverfehler 500 enden
+            app.logger.exception("Übernahme von Spoonacular-Rezept %s fehlgeschlagen", recipe_id)
+            flash(f"Übernahme fehlgeschlagen: {e}")
+            return redirect(url_for("search"))
 
     @app.get("/api/kochbar")
     def cookable():
