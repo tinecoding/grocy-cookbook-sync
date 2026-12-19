@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Jetzt kochbar{% endblock %}
+{% block content %}
+<style>
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin:0 0 14px; }
+  .chip { padding:3px 12px; border:1px solid var(--line); border-radius:14px; text-decoration:none; color:var(--fg); background:#fff; }
+  .chip.on { border-color:var(--accent); color:var(--accent); font-weight:600; }
+  .miss { color:var(--warn); }
+</style>
+<h2>Was kann ich kochen?</h2>
+<div class="chips">
+  <a class="chip {{ 'on' if show == 'kochbar' }}" href="{{ url_for('cookable_view', zeige='kochbar') }}">Kochbar ({{ counts.kochbar }})</a>
+  <a class="chip {{ 'on' if show == 'fast' }}" href="{{ url_for('cookable_view', zeige='fast') }}">Fehlt 1–2 ({{ counts.fast }})</a>
+  <a class="chip {{ 'on' if show == 'alle' }}" href="{{ url_for('cookable_view', zeige='alle') }}">Alle ({{ counts.alle }})</a>
+</div>
+<table>
+  <tr><th>Rezept</th><th>Status</th><th>Fehlt</th></tr>
+  {% for r in rows %}
+  <tr>
+    <td>{% if r.cookbook_url %}<a href="{{ r.cookbook_url }}" target="_blank" rel="noopener">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</td>
+    <td>{% if r.cookable %}<span class="badge b-ok">kochbar</span>{% else %}<span class="badge b-open">{{ r.missing }} fehlt</span>{% endif %}</td>
+    <td class="miss">{{ r.missing_names | join(', ') }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="3" class="muted">{% if show == 'kochbar' %}Mit dem aktuellen Bestand ist gerade kein übertragenes Rezept vollständig kochbar.{% else %}Keine Rezepte.{% endif %}</td></tr>
+  {% endfor %}
+</table>
+<p class="muted">Berücksichtigt werden die nach Grocy übertragenen Rezepte. Grundlage ist Grocys Rezept-Erfüllung mit dem aktuellen Bestand.</p>
+{% if keyword %}
+<form method="post" action="{{ url_for('cookable_keywords') }}" class="actions">
+  <button class="secondary">Stichwort „{{ keyword }}“ in Cookbook jetzt aktualisieren</button>
+</form>
+<p class="muted">In Cookbook nach dem Stichwort „{{ keyword }}“ filtern. Die App setzt und entfernt es regelmäßig selbst; andere Stichwörter der Rezepte bleiben unverändert.</p>
+{% endif %}
+{% endblock %}

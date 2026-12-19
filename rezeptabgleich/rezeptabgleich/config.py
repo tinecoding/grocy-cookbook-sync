@@ -50,7 +50,9 @@ class Config:
     spoonacular_api_key: str = ""  # optional: externe Rezeptsuche
     sync_time: str = ""           # "HH:MM": nächtlichen Abgleich im Webprozess selbst starten (HA-App)
     online_translation: bool = True   # Produktnamen, die Open Food Facts nicht kennt, bei MyMemory übersetzen
-    translation_email: str = ""   # optional: E-Mail für MyMemory (50000 statt 5000 Zeichen am Tag)
+    translation_email: str = ""
+    cookbook_keyword: str = "kochbar"   # Stichwort für kochbare Rezepte in Cookbook, leer = aus
+    keyword_interval: int = 30    # Minuten zwischen zwei Stichwort-Abgleichen im Webprozess, 0 = nur nachts   # optional: E-Mail für MyMemory (50000 statt 5000 Zeichen am Tag)
 
     @classmethod
     def from_env(cls) -> "Config":
@@ -83,4 +85,6 @@ class Config:
             spoonacular_api_key=e.get("SPOONACULAR_API_KEY", ""),
             online_translation=_verify(e.get("RA_ONLINE_TRANSLATION", "true")) is True,
             translation_email=e.get("RA_TRANSLATION_EMAIL", ""),
+            cookbook_keyword=e.get("RA_COOKBOOK_KEYWORD", "kochbar").strip(),
+            keyword_interval=int(e.get("RA_KEYWORD_INTERVAL", "30") or 0),
         )

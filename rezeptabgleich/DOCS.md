@@ -20,6 +20,8 @@ Auch Nicht-Admin-Benutzer sehen den Eintrag (`panel_admin: false`).
 | api_user / api_password | Zugang für den HA-Sensor „Jetzt kochbar“ |
 | spoonacular_api_key | optional: schaltet „Rezepte finden“ frei |
 | online_translation | an: Produktnamen, die weder die eingebaute Liste noch Open Food Facts kennt, werden bei MyMemory übersetzt (dabei geht der Produktname an den Dienst). Aus: nur Liste und Open Food Facts |
+| cookbook_keyword | Stichwort, das kochbare Rezepte in Cookbook bekommen (Standard `kochbar`); leer lassen schaltet es ab |
+| keyword_interval | alle wie viele Minuten das Stichwort abgeglichen wird (Standard 30, 0 = nur beim nächtlichen Abgleich) |
 | translation_email | optional: E-Mail für MyMemory, hebt das Tageslimit von 5000 auf 50000 Zeichen |
 
 ### Englische Namen für die Rezeptsuche
@@ -29,6 +31,17 @@ Die Vorschläge kommen in dieser Reihenfolge: eingebaute Liste, Zutatenliste von
 dann die Online-Übersetzung. Ein Vorschlag wird erst gemerkt, wenn du mit ihm suchst; ändern kannst du ihn jederzeit.
 
 Änderungen an den Optionen gelten nach einem Neustart der App.
+
+## Kochbar
+
+Unter **Kochbar** stehen die nach Grocy übertragenen Rezepte, die mit dem aktuellen Bestand gehen, dazu
+„Fehlt 1–2“ mit den fehlenden Zutaten und Mengen. Ein Tipp auf den Namen öffnet das Rezept in Cookbook.
+
+In Cookbook bekommen dieselben Rezepte das Stichwort `kochbar`, und es verschwindet wieder, sobald etwas fehlt.
+Filtern: in der Cookbook-Rezeptliste über den Filter nach Stichwörtern. Andere Stichwörter bleiben unverändert,
+das Änderungsdatum des Rezepts auch (sonst würde der Abgleich das Rezept als „geändert“ sehen).
+Die App schreibt dazu die `recipe.json` per WebDAV und lässt Cookbook danach neu einlesen.
+Für die geteilte Rezeptsammlung gilt das Stichwort für alle, die den Ordner nutzen.
 
 ## Einkauf nachtragen
 

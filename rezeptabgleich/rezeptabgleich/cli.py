@@ -19,7 +19,19 @@ def clients(cfg: Config):
 def sync_lines(cfg: Config, cb=None, g=None) -> list[str]:
     if cb is None or g is None:
         cb, g = clients(cfg)
-    return auto_sync(cb.all_recipes(), g, Store(cfg.db_path))
+    recipes = cb.all_recipes()
+    store = Store(cfg.db_path)
+    lines = auto_sync(recipes, g, store)
+    if cfg.cookbook_keyword:
+        lines += keyword_lines(cfg, cb, g, store, recipes)
+    return lines
+
+
+def keyword_lines(cfg: Config, cb=None, g=None, store=None, recipes=None) -> list[str]:
+    from .kochbar import refresh
+    if cb is None or g is None:
+        cb, g = clients(cfg)
+    return refresh(cb, g, store or Store(cfg.db_path), cfg.cookbook_keyword, recipes)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -47,11 +59,15 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         print(f"Cookbook OK: {len(folders)} Rezeptordner gefunden")
         return 0
+    if cmd == "stichwort":
+        for line in keyword_lines(cfg, cb, g) if cfg.cookbook_keyword else ["RA_COOKBOOK_KEYWORD ist leer, nichts zu tun"]:
+            print(line)
+        return 0
     if cmd == "sync":
         for line in sync_lines(cfg, cb, g):
             print(line)
         return 0
-    print("Verwendung: python -m rezeptabgleich [web|sync|check|ha]")
+    print("Verwendung: python -m rezeptabgleich [web|sync|stichwort|check|ha]")
     return 1
 
 

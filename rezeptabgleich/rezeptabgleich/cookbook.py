@@ -95,6 +95,34 @@ class CookbookWebDAV:
         return Recipe(folder=folder, data=json.loads(r.content.decode("utf-8")),
                       cookbook_id=self.file_ids.get(folder, ""))
 
+    def get_recipe_json(self, folder: str) -> tuple[dict, str]:
+        """recipe.json unverändert lesen, mit ETag für das spätere Zurückschreiben."""
+        r = self.s.get(self.root + quote(folder) + "/recipe.json", timeout=self.timeout)
+        r.raise_for_status()
+        # Nextcloud hängt beim gzip-komprimierten GET "-gzip" an das ETag an; If-Match braucht das
+        # echte ETag der Datei, das zusätzlich als OC-ETag mitkommt (im Test mit Nextcloud 31 so gesehen).
+        etag = r.headers.get("OC-ETag") or r.headers.get("ETag", "").replace("-gzip", "")
+        return json.loads(r.content.decode("utf-8")), etag
+
+    def put_recipe_json(self, folder: str, data: dict, etag: str = ""):
+        """recipe.json zurückschreiben. Mit If-Match: lehnt Nextcloud ab (412), wenn die Datei
+        inzwischen woanders geändert wurde."""
+        headers = {"Content-Type": "application/json"}
+        if etag:
+            headers["If-Match"] = etag
+        body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        r = self.s.put(self.root + quote(folder) + "/recipe.json", data=body, headers=headers, timeout=self.timeout)
+        if r.status_code == 412:
+            raise RuntimeError(f"{folder}: recipe.json wurde gerade geändert, beim nächsten Lauf erneut")
+        r.raise_for_status()
+
+    def reindex(self):
+        """Cookbook-Datenbank sofort neu einlesen (POST /api/v1/reindex, ConfigImplementation::reindex).
+        Ohne diesen Aufruf übernimmt Cookbook Änderungen an Dateien erst nach seinem Aktualisierungsintervall."""
+        r = self.s.post(self.nc_url + "/index.php/apps/cookbook/api/v1/reindex",
+                        headers={"Accept": "application/json", "OCS-APIRequest": "true"}, timeout=60)
+        r.raise_for_status()
+
     def all_recipes(self) -> list[Recipe]:
         out = []
         for f in self.list_folders():

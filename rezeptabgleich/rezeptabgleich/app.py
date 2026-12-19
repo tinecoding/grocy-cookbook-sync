@@ -261,6 +261,36 @@ def create_app(cfg: Config | None = None, cookbook=None, grocy=None, store=None,
                                fmt_price=einkauf.fmt_price,
                                sum_total=sum(r["total"] for r in rows if r["total"] is not None))
 
+    @app.get("/kochbar")
+    def cookable_view():
+        from .kochbar import overview
+        rows = overview(grocy, store, recipes(), cfg.nc_public_url or cfg.nc_url)
+        show = request.args.get("zeige", "kochbar")
+        if show == "kochbar":
+            shown = [r for r in rows if r["cookable"]]
+        elif show == "fast":
+            shown = [r for r in rows if not r["cookable"] and r["missing"] <= 2]
+        else:
+            shown, show = rows, "alle"
+        return render_template("kochbar.html", rows=shown, show=show, keyword=cfg.cookbook_keyword,
+                               counts={"kochbar": sum(r["cookable"] for r in rows),
+                                       "fast": sum(1 for r in rows if not r["cookable"] and r["missing"] <= 2),
+                                       "alle": len(rows)})
+
+    @app.post("/kochbar/stichwort")
+    def cookable_keywords():
+        from .kochbar import refresh
+        if not cfg.cookbook_keyword:
+            abort(404)
+        lines = refresh(cookbook, grocy, store, cfg.cookbook_keyword, recipes(force=True))
+        for ln in lines[:15]:
+            flash(ln)
+        if len(lines) > 15:
+            flash(f"… und {len(lines) - 15} weitere")
+        if not lines:
+            flash(f"Stichwort „{cfg.cookbook_keyword}“ ist in Cookbook schon aktuell.")
+        return redirect(url_for("cookable_view"))
+
     @app.get("/api/kochbar")
     def cookable():
         """Für Home Assistant: welche übertragenen Rezepte sind mit dem aktuellen Bestand kochbar?"""
@@ -304,6 +334,10 @@ def main():
         from . import scheduler
         from .cli import sync_lines
         scheduler.start(cfg.sync_time, lambda: sync_lines(cfg))
+    if cfg.cookbook_keyword and cfg.keyword_interval > 0:
+        from . import scheduler
+        from .cli import keyword_lines
+        scheduler.every(cfg.keyword_interval, lambda: keyword_lines(cfg), name="stichwort")
     if cfg.ingress_port:
         serve(app, listen=f"{cfg.host}:{cfg.ingress_port} {cfg.host}:{cfg.port}")
     else:

@@ -33,3 +33,20 @@ def start(hhmm: str, job) -> threading.Thread:
     th = threading.Thread(target=loop, name="nachtlauf", daemon=True)
     th.start()
     return th
+
+
+def every(minutes: int, job, name: str = "intervall") -> threading.Thread:
+    """job alle `minutes` Minuten ausführen (erster Lauf nach einer Minute)."""
+    def loop():
+        time.sleep(60)
+        while True:
+            try:
+                for line in job():
+                    log.info("%s", line)
+            except Exception:  # noqa: BLE001
+                log.exception("%s fehlgeschlagen", name)
+            time.sleep(minutes * 60)
+
+    th = threading.Thread(target=loop, name=name, daemon=True)
+    th.start()
+    return th
