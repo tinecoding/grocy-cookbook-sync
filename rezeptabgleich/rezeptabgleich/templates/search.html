@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Rezepte finden{% endblock %}
+{% block content %}
+<h2>Rezepte zu deinem Bestand finden</h2>
+<p class="muted">Sucht bei Spoonacular nach Rezepten, für die möglichst wenig fehlt. Die Rezepte sind englisch,
+deshalb braucht jedes Produkt einmal einen englischen Namen (Vorschläge sind eingetragen, gemerkt wird beim Suchen).
+Bald ablaufende Produkte stehen oben.</p>
+{% if error %}<div class="flash">{{ error }}</div>{% endif %}
+{% if results %}
+<h3>Vorschläge</h3>
+<table>
+  <tr><th></th><th>Rezept</th><th>Passt</th><th class="hide-sm">Fehlt</th><th></th></tr>
+  {% for r in results %}
+  <tr>
+    <td>{% if r.image %}<img src="{{ r.image }}" alt="" width="90" loading="lazy">{% endif %}</td>
+    <td><a href="{{ r.page }}" target="_blank" rel="noopener">{{ r.title }}</a></td>
+    <td>{{ r.usedIngredientCount }} Zutat(en)<div class="muted">{{ r.usedIngredients | map(attribute='name') | join(', ') }}</div></td>
+    <td class="hide-sm"><span class="{{ 'b-ok badge' if r.missedIngredientCount == 0 else '' }}">{{ r.missedIngredientCount }}</span>
+      <div class="muted">{{ r.missedIngredients | map(attribute='name') | join(', ') }}</div></td>
+    <td><form method="post" action="{{ url_for('search_import', recipe_id=r.id) }}"><button class="secondary">In Cookbook übernehmen</button></form></td>
+  </tr>
+  {% endfor %}
+</table>
+{% elif selected is not none and not error %}<p>Keine passenden Rezepte gefunden.</p>{% endif %}
+
+<form method="post">
+<div class="actions"><button>Suchen</button></div>
+<table>
+  <tr><th>Nehmen</th><th>Produkt</th><th>Englischer Name</th><th class="hide-sm">MHD</th></tr>
+  {% for it in items %}
+  <tr>
+    <td><input type="checkbox" name="use" value="{{ it.product_id }}" {% if (selected is none and it.name_en) or (selected and it.product_id in selected) %}checked{% endif %}></td>
+    <td>{{ it.name }}</td>
+    <td><input name="en_{{ it.product_id }}" value="{{ it.name_en }}" placeholder="z. B. flour" class="nm">{% if it.name_en and not it.en_saved %} <span class="muted">Vorschlag</span>{% endif %}</td>
+    <td class="hide-sm muted">{{ '' if it.best_before.startswith('2999') else it.best_before }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="4" class="muted">Laut Grocy ist nichts auf Lager.</td></tr>
+  {% endfor %}
+</table>
+</form>
+<p class="muted">Rezeptdaten: <a href="https://spoonacular.com/food-api" target="_blank" rel="noopener">spoonacular API</a></p>
+{% endblock %}

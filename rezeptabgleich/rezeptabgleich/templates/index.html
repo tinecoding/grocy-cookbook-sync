@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="actions">
+  <form method="post" action="{{ url_for('transfer_all') }}"><button>Alle fertigen Rezepte übertragen</button></form>
+  <a class="btn" style="background:#fff;color:#1f2328;border:1px solid #e5e7eb" href="{{ url_for('index', neu=1) }}">Cookbook neu einlesen</a>
+</div>
+<table>
+  <tr><th>Rezept</th><th>Status</th><th class="hide-sm">Zutaten</th></tr>
+  {% for row in rows %}
+  <tr>
+    <td><a href="{{ url_for('recipe_view', folder=row.recipe.folder) }}">{{ row.recipe.name }}</a></td>
+    <td>
+      {% if row.status == 'übertragen' %}<span class="badge b-ok">übertragen</span>
+      {% elif row.status in ('bereit', 'geändert') %}<span class="badge b-ready">{{ row.status }}</span>
+      {% else %}<span class="badge b-open">{{ row.status }}</span>{% endif %}
+    </td>
+    <td class="hide-sm muted">{{ row.total - row.open }} / {{ row.total }} zugeordnet</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="3" class="muted">Keine Rezepte gefunden. Stimmt NC_RECIPE_PATH?</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

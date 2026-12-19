@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}{{ recipe.name }} – Rezept-Abgleich{% endblock %}
+{% block content %}
+<h2 style="margin:0 0 4px">{{ recipe.name }}</h2>
+<p class="muted">Status: {{ status }} · {{ recipe.servings }} Portion(en){% if recipe.url %} · <a href="{{ recipe.url }}" target="_blank" rel="noopener">Original</a>{% endif %}</p>
+
+<form method="post">
+{% if units_in_recipe %}
+<h3>Einheiten</h3>
+<p class="muted">Welche Grocy-Mengeneinheit entspricht der Einheit im Rezept? Wird für alle Rezepte gemerkt.</p>
+<table style="width:auto">
+  {% for u in units_in_recipe %}
+  <tr><td>{{ u }}</td><td>
+    <input type="hidden" name="unit_names" value="{{ u }}">
+    <select name="unit__{{ u }}">
+      <option value="">– nicht zugeordnet –</option>
+      {% for q in units %}
+      <option value="{{ q.id }}" {% if unit_map.get(u) == q.id|int %}selected{% endif %}>{{ q.name }}</option>
+      {% endfor %}
+    </select>
+  </td></tr>
+  {% endfor %}
+</table>
+{% endif %}
+
+<h3>Zutaten</h3>
+<table>
+  <tr><th>Im Rezept</th><th>Erkannt (änderbar)</th><th>Grocy-Produkt</th></tr>
+  {% for ln in lines %}
+  {% set preselect = ln.preselect %}
+  <tr class="{% if not ln.decided %}row-open{% endif %}">
+    <td>{{ ln.ing.raw }}{% if ln.ing.note %}<div class="muted">Zusatz: {{ ln.ing.note }}</div>{% endif %}</td>
+    <td>
+      <input type="hidden" name="edited_{{ ln.idx }}" value="{{ '1' if ln.overridden else '0' }}" id="ed{{ ln.idx }}">
+      <input class="amt" name="amount_{{ ln.idx }}" value="{{ '%g'|format(ln.ing.amount) if ln.ing.amount is not none else '' }}" placeholder="–" oninput="ed{{ ln.idx }}.value='1'">
+      <input class="unit" name="unit_{{ ln.idx }}" value="{{ ln.ing.unit or '' }}" placeholder="Einheit" oninput="ed{{ ln.idx }}.value='1'">
+      <input class="nm" name="name_{{ ln.idx }}" value="{{ ln.ing.name }}" oninput="ed{{ ln.idx }}.value='1'">
+    </td>
+    <td>
+      <select class="choice" name="choice_{{ ln.idx }}" onchange="np{{ ln.idx }}.style.display = this.value=='new' ? 'flex' : 'none'">
+        <option value="">– offen –</option>
+        {% if ln.suggestions %}
+        <optgroup label="Vorschläge">
+          {% for p, sc in ln.suggestions %}
+          <option value="p:{{ p.id }}" {% if preselect == p.id|int %}selected{% endif %}>{{ p.name }} ({{ (sc*100)|round|int }} %)</option>
+          {% endfor %}
+        </optgroup>
+        {% endif %}
+        <optgroup label="Aktionen">
+          <option value="ignore" {% if ln.action == 'ignore' %}selected{% endif %}>Ignorieren (nicht prüfen)</option>
+          <option value="new">Neu in Grocy anlegen …</option>
+          {% if ln.action %}<option value="reset">Zuordnung entfernen</option>{% endif %}
+        </optgroup>
+        <optgroup label="Alle Produkte">
+          {% for p in products %}
+          <option value="p:{{ p.id }}" {% if preselect == p.id|int and p.id|int not in ln.suggestion_ids %}selected{% endif %}>{{ p.name }}</option>
+          {% endfor %}
+        </optgroup>
+      </select>
+      <label class="muted" style="display:block;margin-top:4px">
+        <input type="checkbox" name="always_{{ ln.idx }}" value="1" {% if ln.action == 'always' %}checked{% endif %}> immer vorrätig (Bestand nicht prüfen)
+      </label>
+      {% if not ln.action and preselect %}<div class="muted">Vorschlag vorausgewählt, wird beim Speichern übernommen.</div>{% endif %}
+      <div class="newp" id="np{{ ln.idx }}">
+        <input name="new_name_{{ ln.idx }}" value="{{ ln.ing.name }}" class="nm">
+        <select name="new_qu_{{ ln.idx }}">
+          {% for q in units %}
+          <option value="{{ q.id }}" {% if ln.ing.unit and unit_map.get(ln.ing.unit|lower) == q.id|int %}selected{% endif %}>{{ q.name }}</option>
+          {% endfor %}
+        </select>
+        <select name="new_loc_{{ ln.idx }}">
+          {% for l in locations %}
+          <option value="{{ l.id }}" {% if default_location == l.id|int %}selected{% endif %}>{{ l.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+<div class="actions">
+  <button type="submit" class="secondary" name="do_transfer" value="0">Speichern</button>
+  <button type="submit" name="do_transfer" value="1">Speichern und nach Grocy übertragen</button>
+</div>
+</form>
+{% endblock %}

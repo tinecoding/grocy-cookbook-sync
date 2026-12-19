@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Rezept-Abgleich{% endblock %}</title>
+<style>
+  :root { --bg:#fafaf7; --fg:#1f2328; --muted:#6b7280; --line:#e5e7eb; --accent:#2f6f4f; --warn:#b45309; --ok:#15803d; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--fg); }
+  header { padding:12px 20px; border-bottom:1px solid var(--line); background:#fff; display:flex; gap:16px; align-items:center; }
+  header a { color:var(--fg); text-decoration:none; font-weight:600; }
+  main { padding:20px; max-width:1200px; margin:0 auto; }
+  table { width:100%; border-collapse:collapse; background:#fff; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:13px; color:var(--muted); font-weight:600; }
+  .badge { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; border:1px solid var(--line); }
+  .b-open { color:var(--warn); border-color:#f5d0a9; background:#fff7ed; }
+  .b-ok { color:var(--ok); border-color:#bbf7d0; background:#f0fdf4; }
+  .b-ready { color:var(--accent); border-color:#a7d3bd; background:#eef7f2; }
+  .muted { color:var(--muted); font-size:13px; }
+  .flash { background:#fff; border:1px solid var(--line); border-left:4px solid var(--accent); padding:8px 12px; margin-bottom:8px; }
+  button, .btn { background:var(--accent); color:#fff; border:0; padding:8px 14px; border-radius:6px; cursor:pointer; font-size:14px; text-decoration:none; }
+  button.secondary { background:#fff; color:var(--fg); border:1px solid var(--line); }
+  input, select { font:inherit; padding:4px 6px; border:1px solid #d1d5db; border-radius:4px; background:#fff; }
+  input.amt { width:64px; } input.unit { width:70px; } input.nm { width:180px; }
+  select.choice { max-width:280px; }
+  .newp { margin-top:6px; display:none; gap:6px; flex-wrap:wrap; }
+  .row-open td:first-child { border-left:3px solid var(--warn); }
+  .actions { display:flex; gap:10px; margin:16px 0; }
+  @media (max-width: 800px) { .hide-sm { display:none; } input.nm { width:120px; } }
+</style>
+</head>
+<body>
+<header><a href="{{ url_for('index') }}">Rezept-Abgleich</a><span class="muted">Cookbook → Grocy</span>{% if search_enabled %}<a href="{{ url_for('search') }}">Rezepte finden</a>{% endif %}</header>
+<main>
+{% with msgs = get_flashed_messages() %}{% for m in msgs %}<div class="flash">{{ m }}</div>{% endfor %}{% endwith %}
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>
