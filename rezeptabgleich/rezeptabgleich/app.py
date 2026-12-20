@@ -132,7 +132,7 @@ def create_app(cfg: Config | None = None, cookbook=None, grocy=None, store=None,
                     amount = float(amount_s) if amount_s else None
                 except ValueError:
                     amount = None
-                store.set_override(r.folder, i, amount, unit_s or None, name_s or None)
+                store.set_override(r.folder, i, amount, unit_s or None, name_s or None, ln.ing.raw)
                 key = (name_s or ln.ing.name)
             else:
                 key = ln.ing.name

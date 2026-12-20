@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS line_override (
     amount REAL,
     unit TEXT,
     name TEXT,
+    raw TEXT,                        -- Originalzeile, für die die Korrektur gilt
     PRIMARY KEY (folder, idx)
 );
 CREATE TABLE IF NOT EXISTS transfers (
@@ -43,6 +44,9 @@ class Store:
         self.db = sqlite3.connect(path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        if "raw" not in {r["name"] for r in self.db.execute("PRAGMA table_info(line_override)")}:
+            self.db.execute("ALTER TABLE line_override ADD COLUMN raw TEXT")
+            self.db.commit()
 
     # Zuordnungen
     def get_mapping(self, key: str):
@@ -75,12 +79,17 @@ class Store:
     def overrides(self, folder: str) -> dict[int, sqlite3.Row]:
         return {r["idx"]: r for r in self.db.execute("SELECT * FROM line_override WHERE folder=?", (folder,))}
 
-    def set_override(self, folder: str, idx: int, amount, unit, name):
+    def set_override(self, folder: str, idx: int, amount, unit, name, raw: str):
         self.db.execute(
-            "INSERT INTO line_override(folder, idx, amount, unit, name) VALUES(?,?,?,?,?) "
-            "ON CONFLICT(folder, idx) DO UPDATE SET amount=excluded.amount, unit=excluded.unit, name=excluded.name",
-            (folder, idx, amount, unit, name),
+            "INSERT INTO line_override(folder, idx, amount, unit, name, raw) VALUES(?,?,?,?,?,?) "
+            "ON CONFLICT(folder, idx) DO UPDATE SET amount=excluded.amount, unit=excluded.unit, "
+            "name=excluded.name, raw=excluded.raw",
+            (folder, idx, amount, unit, name, raw),
         )
+        self.db.commit()
+
+    def set_override_raw(self, folder: str, idx: int, raw: str):
+        self.db.execute("UPDATE line_override SET raw=? WHERE folder=? AND idx=?", (raw, folder, idx))
         self.db.commit()
 
     def clear_override(self, folder: str, idx: int):
