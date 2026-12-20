@@ -44,16 +44,12 @@ class GrocyData:
         )
 
     def factor(self, product_id: int, from_qu: int, to_qu: int) -> float | None:
-        best = None
+        # nur die je Produkt aufgelösten Umrechnungen: Grocy lehnt in recipes_pos jede andere qu_id ab
         for c in self.conversions:
-            if int(c["from_qu_id"]) != from_qu or int(c["to_qu_id"]) != to_qu:
-                continue
-            pid = c.get("product_id")
-            if pid is not None and int(pid) == product_id:
+            if (c.get("product_id") is not None and int(c["product_id"]) == product_id
+                    and int(c["from_qu_id"]) == from_qu and int(c["to_qu_id"]) == to_qu):
                 return float(c["factor"])
-            if pid is None and best is None:
-                best = float(c["factor"])
-        return best
+        return None
 
 
 def resolve_lines(recipe: Recipe, store: Store, gd: GrocyData | None = None) -> list[Line]:

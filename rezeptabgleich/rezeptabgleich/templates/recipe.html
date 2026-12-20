@@ -10,21 +10,22 @@
 <p class="muted">Welche Grocy-Mengeneinheit entspricht der Einheit im Rezept? Wird für alle Rezepte gemerkt.</p>
 <table style="width:auto">
   {% for u in units_in_recipe %}
+  {% set mapped = gd.units.get(unit_map.get(u)) %}
   <tr><td>{{ u }}</td><td>
+    {% if mapped %}{{ mapped.name }}{% else %}
     <input type="hidden" name="unit_names" value="{{ u }}">
     <select name="unit__{{ u }}">
       <option value="">– nicht zugeordnet –</option>
       {% for q in units %}
       <option value="{{ q.id }}" {% if unit_map.get(u) == q.id|int %}selected{% endif %}>{{ q.name }}</option>
       {% endfor %}
-    </select>
+    </select>{% endif %}
   </td></tr>
   {% endfor %}
 </table>
 {% endif %}
 
 <h3>Zutaten</h3>
-<datalist id="known-units">{% for u in unit_map|sort %}<option value="{{ u }}">{% endfor %}</datalist>
 <table>
   <tr><th>Im Rezept</th><th>Erkannt (änderbar)</th><th>Grocy-Produkt</th></tr>
   {% for ln in lines %}
@@ -34,8 +35,14 @@
     <td>
       <input type="hidden" name="edited_{{ ln.idx }}" value="{{ '1' if ln.overridden else '0' }}" id="ed{{ ln.idx }}">
       <input class="amt" name="amount_{{ ln.idx }}" value="{{ '%g'|format(ln.ing.amount) if ln.ing.amount is not none else '' }}" placeholder="–" oninput="ed{{ ln.idx }}.value='1'">
-      <input class="unit" name="unit_{{ ln.idx }}" list="known-units" value="{{ ln.ing.unit or '' }}" placeholder="Einheit" oninput="ed{{ ln.idx }}.value='1'">
-      <input class="nm" name="name_{{ ln.idx }}" value="{{ ln.ing.name }}" oninput="ed{{ ln.idx }}.value='1'">
+      {% set cur = (ln.ing.unit or '')|lower %}
+      <select class="unit" name="unit_{{ ln.idx }}" onchange="ed{{ ln.idx }}.value='1'">
+        <option value="">ohne Einheit</option>
+        {% if cur and cur not in unit_map %}<option value="{{ ln.ing.unit }}" selected>{{ ln.ing.unit }} (neu)</option>{% endif %}
+        {% for u in unit_map|sort %}<option value="{{ u }}" {% if u == cur %}selected{% endif %}>{{ u }}</option>{% endfor %}
+      </select>
+      {{ ln.ing.name }}
+      <input type="hidden" name="name_{{ ln.idx }}" value="{{ ln.ing.name }}">
     </td>
     <td>
       <select class="choice" name="choice_{{ ln.idx }}" onchange="np{{ ln.idx }}.style.display = this.value=='new' ? 'flex' : 'none'">

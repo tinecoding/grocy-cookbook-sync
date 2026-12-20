@@ -126,12 +126,10 @@ class CookbookWebDAV:
         r.raise_for_status()
 
     def all_recipes(self) -> list[Recipe]:
-        out = []
-        for f in self.list_folders():
-            rec = self.get_recipe(f)
-            if rec:
-                out.append(rec)
-        return out
+        from concurrent.futures import ThreadPoolExecutor
+        # parallel: je Rezept ein GET, nacheinander dauerte das bei 30 Rezepten über 6 s
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            return [rec for rec in pool.map(self.get_recipe, self.list_folders()) if rec]
 
 
 class CookbookImportError(RuntimeError):
