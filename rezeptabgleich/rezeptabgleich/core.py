@@ -122,7 +122,9 @@ def build_positions(lines: list[Line], gd: GrocyData, unit_map: dict[str, int]) 
                 f = gd.factor(ln.product_id, recipe_qu, stock_qu)
                 if f is None:
                     single, qu_id, amount = 1, recipe_qu, ing.amount
-                    warnings.append(f"„{ing.raw}“: keine Umrechnung von {gd.units[recipe_qu]['name']} nach "
+                    # zugeordnete Einheit kann in Grocy inzwischen gelöscht sein
+                    unit_name = gd.units.get(recipe_qu, {}).get("name", f"Einheit {recipe_qu}")
+                    warnings.append(f"„{ing.raw}“: keine Umrechnung von {unit_name} nach "
                                     f"{gd.units[stock_qu]['name']} für {p['name']}, es wird nur geprüft, ob es vorhanden ist.")
                 else:
                     amount, qu_id = ing.amount * f, recipe_qu
@@ -217,7 +219,11 @@ def auto_sync(recipes: list[Recipe], g: GrocyClient, store: Store) -> list[str]:
             if any(ln.action in ("product", "always") and ln.product_id not in gd.products for ln in lines):
                 log.append(f"{rec.name}: übersprungen, ein zugeordnetes Produkt fehlt in Grocy")
                 continue
-            rid, warns = transfer(rec, lines, g, gd, store)
+            try:
+                rid, warns = transfer(rec, lines, g, gd, store)
+            except Exception as e:            # noqa: BLE001 - ein Rezept soll die anderen nicht aufhalten
+                log.append(f"{rec.name}: Fehler beim Übertragen ({e})")
+                continue
             log.append(f"{rec.name}: übertragen (Grocy-Rezept {rid})" + (f", {len(warns)} Hinweise" if warns else ""))
         elif st.endswith("offen"):
             log.append(f"{rec.name}: {st}, wartet auf Abgleich")

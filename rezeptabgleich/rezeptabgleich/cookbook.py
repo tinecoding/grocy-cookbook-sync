@@ -44,7 +44,9 @@ class Recipe:
 
     @property
     def url(self) -> str:
-        return self.data.get("url") or ""
+        u = str(self.data.get("url") or "").strip()
+        # nur Web-Links: ein "javascript:"-Link liefe über Ingress in der Adresse von Home Assistant
+        return u if u.lower().startswith(("http://", "https://")) else ""
 
 
 class CookbookWebDAV:

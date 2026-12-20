@@ -1,6 +1,6 @@
 name: "Rezept-Abgleich"
 description: "Nextcloud-Cookbook-Rezepte mit dem Grocy-Bestand abgleichen"
-version: "1.5.0"
+version: "1.5.1"
 slug: "rezeptabgleich"
 init: false
 arch:
