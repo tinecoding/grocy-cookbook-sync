@@ -24,6 +24,7 @@
 {% endif %}
 
 <h3>Zutaten</h3>
+<datalist id="known-units">{% for u in unit_map|sort %}<option value="{{ u }}">{% endfor %}</datalist>
 <table>
   <tr><th>Im Rezept</th><th>Erkannt (änderbar)</th><th>Grocy-Produkt</th></tr>
   {% for ln in lines %}
@@ -33,7 +34,7 @@
     <td>
       <input type="hidden" name="edited_{{ ln.idx }}" value="{{ '1' if ln.overridden else '0' }}" id="ed{{ ln.idx }}">
       <input class="amt" name="amount_{{ ln.idx }}" value="{{ '%g'|format(ln.ing.amount) if ln.ing.amount is not none else '' }}" placeholder="–" oninput="ed{{ ln.idx }}.value='1'">
-      <input class="unit" name="unit_{{ ln.idx }}" value="{{ ln.ing.unit or '' }}" placeholder="Einheit" oninput="ed{{ ln.idx }}.value='1'">
+      <input class="unit" name="unit_{{ ln.idx }}" list="known-units" value="{{ ln.ing.unit or '' }}" placeholder="Einheit" oninput="ed{{ ln.idx }}.value='1'">
       <input class="nm" name="name_{{ ln.idx }}" value="{{ ln.ing.name }}" oninput="ed{{ ln.idx }}.value='1'">
     </td>
     <td>

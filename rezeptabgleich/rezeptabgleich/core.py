@@ -121,11 +121,13 @@ def build_positions(lines: list[Line], gd: GrocyData, unit_map: dict[str, int]) 
             else:
                 f = gd.factor(ln.product_id, recipe_qu, stock_qu)
                 if f is None:
-                    single, qu_id, amount = 1, recipe_qu, ing.amount
+                    # Grocy lehnt eine qu_id ohne Umrechnung zur Bestandseinheit ab, daher Bestandseinheit
+                    single = 1
                     # zugeordnete Einheit kann in Grocy inzwischen gelöscht sein
                     unit_name = gd.units.get(recipe_qu, {}).get("name", f"Einheit {recipe_qu}")
                     warnings.append(f"„{ing.raw}“: keine Umrechnung von {unit_name} nach "
-                                    f"{gd.units[stock_qu]['name']} für {p['name']}, es wird nur geprüft, ob es vorhanden ist.")
+                                    f"{gd.units[stock_qu]['name']} für {p['name']}, es wird nur geprüft, ob es vorhanden ist. "
+                                    f"Abhilfe: in Grocy beim Produkt eine Umrechnung anlegen.")
                 else:
                     amount, qu_id = ing.amount * f, recipe_qu
 
