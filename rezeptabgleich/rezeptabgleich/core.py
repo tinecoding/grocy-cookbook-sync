@@ -63,6 +63,10 @@ def resolve_lines(recipe: Recipe, store: Store, gd: GrocyData | None = None) -> 
     for idx, raw in enumerate(recipe.ingredients):
         ing = parse_ingredient(raw)
         ov = overrides.get(idx)
+        if ov is not None and ov["raw"] is None:      # Korrektur von vor Version 1.5.1: Zeile jetzt festhalten
+            store.set_override_raw(recipe.folder, idx, raw)
+        elif ov is not None and ov["raw"] != raw:     # Rezept geändert, Korrektur gehört zu einer anderen Zeile
+            ov = None
         if ov is not None:
             ing.amount = ov["amount"]
             ing.unit = ov["unit"] or None
@@ -168,6 +172,8 @@ def transfer(recipe: Recipe, lines: list[Line], g: GrocyClient, gd: GrocyData, s
                 g.delete("recipes_pos", int(rp["id"]))
     if recipe_id is None:
         recipe_id = g.create("recipes", data)
+        # sofort merken, damit ein Fehler bei den Zutaten beim nächsten Lauf kein zweites Rezept anlegt
+        store.set_transfer(recipe.folder, recipe_id, "")
     for pos in positions:
         g.create("recipes_pos", {
             "recipe_id": recipe_id,
