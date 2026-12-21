@@ -324,6 +324,22 @@ def create_app(cfg: Config | None = None, cookbook=None, grocy=None, store=None,
         flash(f"Grocy-Rezept {recipe_id} gelöscht.")
         return redirect(url_for("grocy_recipes"))
 
+    @app.get("/bestand")
+    def stock_lookup():
+        code = (request.args.get("code") or "").strip()
+        item, locations, error = None, [], None
+        if code:
+            try:
+                item = grocy.product_by_barcode(code)
+                if item:
+                    locations = grocy.product_locations(int(item["product"]["id"]))
+            except GrocyError as e:
+                if "HTTP 400" not in str(e):     # Grocy meldet einen unbekannten Barcode mit HTTP 400
+                    error = str(e)
+            if not item and not error:
+                error = f"Kein Produkt mit Barcode {code} gefunden."
+        return render_template("bestand.html", code=code, item=item, locations=locations, error=error)
+
     @app.get("/api/kochbar")
     def cookable():
         """Für Home Assistant: welche übertragenen Rezepte sind mit dem aktuellen Bestand kochbar?"""

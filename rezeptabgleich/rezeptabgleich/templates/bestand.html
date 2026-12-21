@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Bestand – Rezept-Abgleich{% endblock %}
+{% block content %}
+<form method="get" class="actions" style="margin-top:0">
+  {# Feld leer und normale Tastatur: nur so bietet iOS beim Antippen "Text scannen" an #}
+  <input name="code" value="" autofocus autocomplete="off" enterkeyhint="search" placeholder="Barcode" aria-label="Barcode" style="flex:1;font-size:18px;padding:8px">
+  <button>Suchen</button>
+</form>
+<p class="muted">iPhone: ins leere Feld tippen und „Text scannen“ wählen, dann die Ziffern unter dem Barcode erfassen.</p>
+{% if error %}<div class="flash">{{ error }}</div>{% endif %}
+{% if item %}
+{% set qu = item.quantity_unit_stock %}
+{% set amount = item.stock_amount|float %}
+<h2 style="margin:16px 0 4px">{{ item.product.name }}</h2>
+<p class="muted">Barcode {{ code }}</p>
+<p style="font-size:28px;margin:8px 0">{{ '%g'|format(amount) }} {{ qu.name if amount == 1 else (qu.name_plural or qu.name) }}
+  {% if item.stock_amount_opened|float %}<span class="muted">davon {{ '%g'|format(item.stock_amount_opened|float) }} offen</span>{% endif %}</p>
+{% if item.next_due_date and not item.next_due_date.startswith('2999') %}<p>Nächstes MHD: {{ item.next_due_date }}</p>{% endif %}
+<table style="width:auto">
+  {% for l in locations %}<tr><td>{{ l.location_name }}</td><td>{{ '%g'|format(l.amount|float) }}</td></tr>
+  {% else %}<tr><td class="muted">Nicht auf Lager.</td></tr>{% endfor %}
+</table>
+{% endif %}
+{% endblock %}

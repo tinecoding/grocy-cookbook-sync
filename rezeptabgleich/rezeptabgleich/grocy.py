@@ -1,6 +1,8 @@
 """Schlanker Client für die Grocy-REST-API (geprüft gegen grocy.openapi.json, Grocy 4.x)."""
 from __future__ import annotations
 
+from urllib.parse import quote
+
 import requests
 
 
@@ -65,6 +67,14 @@ class GrocyClient:
         """PUT /stock/entry/{entryId}. Achtung: Grocy setzt jedes weggelassene Feld zurück
         (StockApiController::EditStockEntry), daher immer den vollständigen Eintrag schicken."""
         return self._req("PUT", f"/stock/entry/{int(entry_id)}", json=data)
+
+    def product_by_barcode(self, barcode: str) -> dict:
+        """Produktdetails samt Bestand (GET /stock/products/by-barcode/{barcode}); unbekannt: HTTP 400."""
+        return self._req("GET", f"/stock/products/by-barcode/{quote(barcode, safe='')}")
+
+    def product_locations(self, product_id: int) -> list:
+        """Bestand je Lagerort (GET /stock/products/{productId}/locations)."""
+        return self._req("GET", f"/stock/products/{int(product_id)}/locations")
 
     def system_info(self):
         return self._req("GET", "/system/info")
