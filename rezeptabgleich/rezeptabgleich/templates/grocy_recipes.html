@@ -12,8 +12,14 @@
         {% if r.known %}<span class="badge b-ok">verknüpft</span>{% endif %}
       </div></td>
     <td class="hide-sm muted">{{ r.positions }}</td>
-    <td style="text-align:right">
-      <form method="post" action="{{ url_for('grocy_recipe_delete', recipe_id=r.id) }}"
+    <td style="text-align:right;white-space:nowrap">
+      {% if not r.from_cookbook %}
+      <form method="post" action="{{ url_for('grocy_recipe_handover', recipe_id=r.id) }}" style="display:inline"
+            onsubmit='return confirm({{ ("„" ~ r.name ~ "“ nach Cookbook übernehmen? Danach wird es dort gepflegt.")|tojson }})'>
+        <button class="secondary">nach Cookbook</button>
+      </form>
+      {% endif %}
+      <form method="post" style="display:inline" action="{{ url_for('grocy_recipe_delete', recipe_id=r.id) }}"
             onsubmit='return confirm({{ ("„" ~ r.name ~ "“ (Nr. " ~ r.id ~ ") in Grocy löschen?")|tojson }})'>
         <button class="secondary" aria-label="{{ r.name }} löschen">Löschen</button>
       </form>

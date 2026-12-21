@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import html
+import re
 from dataclasses import dataclass, field
 
 from .cookbook import Recipe
 from .grocy import GrocyClient
 from .matcher import suggest
-from .parser import Ingredient, normalize, parse_ingredient
+from .parser import UNITS, Ingredient, normalize, parse_ingredient
 from .store import Store
 
 MARKER = "Cookbook-Ordner:"
@@ -186,6 +187,70 @@ def transfer(recipe: Recipe, lines: list[Line], g: GrocyClient, gd: GrocyData, s
     return recipe_id, warnings
 
 
+def grocy_lines(recipe_id: int, g: GrocyClient, gd: GrocyData, unit_map: dict[str, int]) -> list[tuple[str, str, int]]:
+    """Zutaten eines Grocy-Rezepts als Cookbook-Zeilen: (Zeile, Aktion, Produkt-ID).
+    Die Einheit wird als Kürzel geschrieben, das der Parser erkennt und das auf dieselbe Grocy-Einheit
+    zeigt; so ergibt die Zeile beim nächsten Übertragen wieder dieselbe Position."""
+    def abbrev(qu):
+        return next((u for u in sorted(unit_map) if unit_map[u] == qu and u in UNITS), None)
+
+    out = []
+    for rp in g.list("recipes_pos", [f"recipe_id={recipe_id}"]):
+        pid = int(rp["product_id"])
+        p = gd.products.get(pid)
+        if p is None:
+            continue
+        stock_qu = int(p["qu_id_stock"])
+        name = p["name"]
+        if int(rp.get("only_check_single_unit_in_stock") or 0):
+            line = name
+        else:
+            amount, qu = float(rp["amount"]), int(rp.get("qu_id") or stock_qu)
+            f = 1.0 if qu == stock_qu else gd.factor(pid, qu, stock_qu)
+            if f is None or (qu != stock_qu and abbrev(qu) is None):
+                qu, f = stock_qu, 1.0          # Anzeigeeinheit nicht abbildbar: Menge in der Bestandseinheit
+            unit = abbrev(qu)
+            line = f"{amount / f:g}".replace(".", ",") + f" {unit + ' ' if unit else ''}{name}"
+        if rp.get("note"):
+            line += f", {rp['note']}"
+        out.append((line, "always" if int(rp.get("not_check_stock_fulfillment") or 0) else "product", pid))
+    return out
+
+
+def handover(grocy_recipe: dict, g: GrocyClient, gd: GrocyData, cookbook, store: Store) -> tuple[str, list[str]]:
+    """Grocy-Rezept einmalig nach Cookbook übergeben; danach ist Cookbook die Quelle."""
+    from .cookbook import create_recipe
+    rid = int(grocy_recipe["id"])
+    lines = grocy_lines(rid, g, gd, store.unit_map())
+    desc = grocy_recipe.get("description") or ""
+    text = html.unescape(re.sub(r"<[^>]+>", "\n", desc))
+    text = re.sub(r"\n\s*\n+", "\n\n", text).strip()
+    new_id = create_recipe(cookbook, {
+        "name": grocy_recipe["name"],
+        "recipeYield": int(grocy_recipe.get("base_servings") or 1),
+        "recipeIngredient": [ln for ln, _, _ in lines],
+        "recipeInstructions": [text] if text else [],
+    })
+    hints = []
+    for ln, action, pid in lines:
+        key = parse_ingredient(ln).key
+        m = store.get_mapping(key)
+        if m is None:
+            store.set_mapping(key, action, pid)
+        elif m["product_id"] != pid:
+            hints.append(f"„{ln}“ ist schon einem anderen Grocy-Produkt zugeordnet, bitte im Rezept prüfen.")
+    cookbook.list_folders()                       # füllt cookbook.file_ids
+    folder = next((f for f, fid in cookbook.file_ids.items() if fid == new_id), None)
+    rec = cookbook.get_recipe(folder) if folder else None
+    if rec is None:
+        hints.append("Das neue Cookbook-Rezept wurde nicht gefunden, die Verknüpfung fehlt.")
+        return grocy_recipe["name"], hints
+    store.set_transfer(rec.folder, rid, rec.modified)
+    # Vermerk anhängen, damit auch eine andere Instanz das Rezept findet; der Text bleibt bis zum nächsten Übertragen
+    g.update("recipes", rid, {"description": desc + f"<p>{MARKER} {html.escape(rec.folder)}</p>"})
+    return rec.folder, hints
+
+
 def status(recipe: Recipe, lines: list[Line], store: Store) -> str:
     open_count = sum(1 for ln in lines if not ln.decided)
     t = store.transfer(recipe.folder)
@@ -233,4 +298,4 @@ def auto_sync(recipes: list[Recipe], g: GrocyClient, store: Store) -> list[str]:
 
 
 __all__ = ["Line", "GrocyData", "resolve_lines", "build_positions", "transfer", "status",
-           "create_product", "auto_sync", "normalize"]
+           "create_product", "auto_sync", "normalize", "grocy_lines", "handover"]

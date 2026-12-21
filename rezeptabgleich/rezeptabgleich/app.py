@@ -9,7 +9,7 @@ from flask import Flask, Response, abort, flash, redirect, render_template, requ
 
 from .config import Config
 from .cookbook import CookbookWebDAV, Recipe
-from .core import GrocyData, create_product, resolve_lines, status, transfer
+from .core import MARKER, GrocyData, create_product, handover, resolve_lines, status, transfer
 from .grocy import GrocyClient, GrocyError
 from .ingress import INGRESS_CLIENT, IngressPrefix
 from .rezeptsuche import Spoonacular, SpoonacularError, pantry, spoonacular_page, suggest_compound
@@ -309,7 +309,8 @@ def create_app(cfg: Config | None = None, cookbook=None, grocy=None, store=None,
         names = Counter(r["name"] for r in rs)
         known = {int(t["grocy_recipe_id"]) for t in store.transfers().values()}
         rows = [{"id": int(r["id"]), "name": r["name"], "positions": npos[int(r["id"])],
-                 "duplicate": names[r["name"]] > 1, "known": int(r["id"]) in known}
+                 "duplicate": names[r["name"]] > 1, "known": int(r["id"]) in known,
+                 "from_cookbook": MARKER in (r.get("description") or "")}
                 for r in rs]
         rows.sort(key=lambda x: (not x["duplicate"], x["name"].lower(), -x["id"]))
         return render_template("grocy_recipes.html", rows=rows)
@@ -322,6 +323,26 @@ def create_app(cfg: Config | None = None, cookbook=None, grocy=None, store=None,
         grocy.delete("recipes", recipe_id)
         store.forget_grocy_recipe(recipe_id)
         flash(f"Grocy-Rezept {recipe_id} gelöscht.")
+        return redirect(url_for("grocy_recipes"))
+
+    @app.post("/grocy-rezepte/<int:recipe_id>/nach-cookbook")
+    def grocy_recipe_handover(recipe_id):
+        from .cookbook import CookbookImportError
+        found = grocy.list("recipes", [f"id={recipe_id}"])
+        if not found:
+            abort(404)
+        if MARKER in (found[0].get("description") or ""):
+            flash("Dieses Rezept kommt schon aus Cookbook.")
+            return redirect(url_for("grocy_recipes"))
+        try:
+            folder, hints = handover(found[0], grocy, GrocyData.load(grocy), cookbook, store)
+        except (CookbookImportError, OSError) as e:
+            flash(str(e))
+            return redirect(url_for("grocy_recipes"))
+        cache["t"] = 0.0
+        flash(f"„{found[0]['name']}“ ist jetzt in Cookbook ({folder}). Änderungen ab jetzt bitte dort.")
+        for h in hints:
+            flash(h)
         return redirect(url_for("grocy_recipes"))
 
     @app.get("/bestand")
