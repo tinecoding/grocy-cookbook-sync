@@ -140,7 +140,12 @@ def build_positions(lines: list[Line], gd: GrocyData, unit_map: dict[str, int]) 
 
 
 def recipe_description(recipe: Recipe) -> str:
-    parts = []
+    steps = recipe.data.get("recipeInstructions") or []
+    if isinstance(steps, str):
+        steps = [steps]
+    # Cookbook speichert Schritte als Text oder als schema.org-HowToStep mit "text"
+    steps = [s.get("text", "") if isinstance(s, dict) else str(s) for s in steps]
+    parts = [f"<p>{html.escape(s.strip()).replace(chr(10), '<br>')}</p>" for s in steps if s.strip()]
     if recipe.url:
         u = html.escape(recipe.url, quote=True)
         parts.append(f'<p>Original: <a href="{u}">{u}</a></p>')
