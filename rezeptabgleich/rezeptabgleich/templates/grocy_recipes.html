@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Grocy-Rezepte – Rezept-Abgleich{% endblock %}
+{% block content %}
+<p class="muted">Doppelte Rezepte stehen oben, das neueste zuerst. „verknüpft“: dieses Rezept aktualisiert die App beim nächsten Übertragen.</p>
+<table>
+  <tr><th>Rezept</th><th class="hide-sm">Zutaten</th><th></th></tr>
+  {% for r in rows %}
+  <tr>
+    <td>{{ r.name }}
+      <div class="muted">Nr. {{ r.id }}
+        {% if r.duplicate %}<span class="badge b-open">doppelt</span>{% endif %}
+        {% if r.known %}<span class="badge b-ok">verknüpft</span>{% endif %}
+      </div></td>
+    <td class="hide-sm muted">{{ r.positions }}</td>
+    <td style="text-align:right">
+      <form method="post" action="{{ url_for('grocy_recipe_delete', recipe_id=r.id) }}"
+            onsubmit='return confirm({{ ("„" ~ r.name ~ "“ (Nr. " ~ r.id ~ ") in Grocy löschen?")|tojson }})'>
+        <button class="secondary" aria-label="{{ r.name }} löschen">Löschen</button>
+      </form>
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="3" class="muted">In Grocy gibt es keine Rezepte.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

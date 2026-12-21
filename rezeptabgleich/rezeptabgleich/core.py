@@ -159,15 +159,19 @@ def transfer(recipe: Recipe, lines: list[Line], g: GrocyClient, gd: GrocyData, s
     }
     t = store.transfer(recipe.folder)
     recipe_id = None
-    if t is not None:
-        existing = g.list("recipes", [f"id={t['grocy_recipe_id']}"])
-        if existing:
-            recipe_id = int(t["grocy_recipe_id"])
-            g.update("recipes", recipe_id, data)
-            for rp in g.list("recipes_pos", [f"recipe_id={recipe_id}"]):
-                g.delete("recipes_pos", int(rp["id"]))
+    if t is not None and g.list("recipes", [f"id={t['grocy_recipe_id']}"]):
+        recipe_id = int(t["grocy_recipe_id"])
+    if recipe_id is None:
+        # Rezept, das eine andere Instanz oder ein abgebrochener Lauf schon angelegt hat, am Ordnervermerk erkennen
+        tag = f"<p>{MARKER} {html.escape(recipe.folder)}</p>"
+        found = [int(r["id"]) for r in g.list("recipes") if tag in (r.get("description") or "")]
+        recipe_id = max(found) if found else None
     if recipe_id is None:
         recipe_id = g.create("recipes", data)
+    else:
+        g.update("recipes", recipe_id, data)
+        for rp in g.list("recipes_pos", [f"recipe_id={recipe_id}"]):
+            g.delete("recipes_pos", int(rp["id"]))
     for pos in positions:
         g.create("recipes_pos", {
             "recipe_id": recipe_id,

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hmac
 import time
+from collections import Counter
 
 from flask import Flask, Response, abort, flash, redirect, render_template, request, url_for
 
@@ -297,6 +298,28 @@ def create_app(cfg: Config | None = None, cookbook=None, grocy=None, store=None,
         if not lines:
             flash(f"Stichwort „{cfg.cookbook_keyword}“ ist in Cookbook schon aktuell.")
         return redirect(url_for("cookable_view"))
+
+    @app.get("/grocy-rezepte")
+    def grocy_recipes():
+        rs = [r for r in grocy.list("recipes") if r.get("type", "normal") == "normal"]
+        npos = Counter(int(p["recipe_id"]) for p in grocy.list("recipes_pos"))
+        names = Counter(r["name"] for r in rs)
+        known = {int(t["grocy_recipe_id"]) for t in store.transfers().values()}
+        rows = [{"id": int(r["id"]), "name": r["name"], "positions": npos[int(r["id"])],
+                 "duplicate": names[r["name"]] > 1, "known": int(r["id"]) in known}
+                for r in rs]
+        rows.sort(key=lambda x: (not x["duplicate"], x["name"].lower(), -x["id"]))
+        return render_template("grocy_recipes.html", rows=rows)
+
+    @app.post("/grocy-rezepte/<int:recipe_id>/loeschen")
+    def grocy_recipe_delete(recipe_id):
+        # Zutaten zuerst, wie beim Übertragen, damit keine verwaisten recipes_pos bleiben
+        for rp in grocy.list("recipes_pos", [f"recipe_id={recipe_id}"]):
+            grocy.delete("recipes_pos", int(rp["id"]))
+        grocy.delete("recipes", recipe_id)
+        store.forget_grocy_recipe(recipe_id)
+        flash(f"Grocy-Rezept {recipe_id} gelöscht.")
+        return redirect(url_for("grocy_recipes"))
 
     @app.get("/api/kochbar")
     def cookable():

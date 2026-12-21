@@ -101,6 +101,10 @@ class Store:
         )
         self.db.commit()
 
+    def forget_grocy_recipe(self, grocy_recipe_id: int):
+        self.db.execute("DELETE FROM transfers WHERE grocy_recipe_id=?", (grocy_recipe_id,))
+        self.db.commit()
+
     def transfers(self) -> dict[str, sqlite3.Row]:
         return {r["folder"]: r for r in self.db.execute("SELECT * FROM transfers")}
 

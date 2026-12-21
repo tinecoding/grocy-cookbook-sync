@@ -32,7 +32,7 @@
 </style>
 </head>
 <body>
-<header><a href="{{ url_for('index') }}">Rezept-Abgleich</a><span class="muted">Cookbook → Grocy</span><a href="{{ url_for('cookable_view') }}">Kochbar</a><a href="{{ url_for('purchases') }}">Einkauf</a>{% if search_enabled %}<a href="{{ url_for('search') }}">Rezepte finden</a>{% endif %}</header>
+<header><a href="{{ url_for('index') }}">Rezept-Abgleich</a><span class="muted">Cookbook → Grocy</span><a href="{{ url_for('cookable_view') }}">Kochbar</a><a href="{{ url_for('purchases') }}">Einkauf</a><a href="{{ url_for('grocy_recipes') }}">Grocy-Rezepte</a>{% if search_enabled %}<a href="{{ url_for('search') }}">Rezepte finden</a>{% endif %}</header>
 <main>
 {% with msgs = get_flashed_messages() %}{% for m in msgs %}<div class="flash">{{ m }}</div>{% endfor %}{% endwith %}
 {% block content %}{% endblock %}
