@@ -12,14 +12,14 @@
   {% for u in units_in_recipe %}
   {% set mapped = gd.units.get(unit_map.get(u)) %}
   <tr><td>{{ u }}</td><td>
-    {% if mapped %}{{ mapped.name }}{% else %}
     <input type="hidden" name="unit_names" value="{{ u }}">
+    {% if mapped %}{{ mapped.name }} <details class="inl"><summary>ändern</summary>{% endif %}
     <select name="unit__{{ u }}">
       <option value="">– nicht zugeordnet –</option>
       {% for q in units %}
       <option value="{{ q.id }}" {% if unit_map.get(u) == q.id|int %}selected{% endif %}>{{ q.name }}</option>
       {% endfor %}
-    </select>{% endif %}
+    </select>{% if mapped %}</details>{% endif %}
   </td></tr>
   {% endfor %}
 </table>
@@ -42,7 +42,11 @@
         {% for u in unit_map|sort %}<option value="{{ u }}" {% if u == cur %}selected{% endif %}>{{ u }}</option>{% endfor %}
       </select>
       {{ ln.ing.name }}
-      <input type="hidden" name="name_{{ ln.idx }}" value="{{ ln.ing.name }}">
+      <details class="inl"><summary>ändern</summary>
+        <input class="nm" name="name_{{ ln.idx }}" value="{{ ln.ing.name }}" aria-label="Name" oninput="ed{{ ln.idx }}.value='1'">
+      </details>
+      {% if ln.overridden %}<div class="muted"><span class="badge b-ready">korrigiert</span>
+        <label><input type="checkbox" name="reset_{{ ln.idx }}" value="1"> zurücksetzen auf die Rezeptzeile</label></div>{% endif %}
     </td>
     <td>
       <select class="choice" name="choice_{{ ln.idx }}" onchange="np{{ ln.idx }}.style.display = this.value=='new' ? 'flex' : 'none'">

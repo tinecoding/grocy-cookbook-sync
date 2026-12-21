@@ -14,7 +14,7 @@ from .grocy import GrocyClient, GrocyError
 from .ingress import INGRESS_CLIENT, IngressPrefix
 from .rezeptsuche import Spoonacular, SpoonacularError, pantry, spoonacular_page, suggest_compound
 from .uebersetzung import Translator
-from .parser import normalize
+from .parser import normalize, parse_ingredient
 from .store import Store
 
 
@@ -128,7 +128,10 @@ def create_app(cfg: Config | None = None, cookbook=None, grocy=None, store=None,
             amount_s = (f.get(f"amount_{i}") or "").strip().replace(",", ".")
             unit_s = (f.get(f"unit_{i}") or "").strip()
             name_s = (f.get(f"name_{i}") or "").strip()
-            if f.get(f"edited_{i}") == "1":
+            if f.get(f"reset_{i}") == "1":
+                store.clear_override(r.folder, i)
+                key = parse_ingredient(r.ingredients[i]).name
+            elif f.get(f"edited_{i}") == "1":
                 try:
                     amount = float(amount_s) if amount_s else None
                 except ValueError:
