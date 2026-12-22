@@ -9,20 +9,46 @@
 </form>
 <video id="v" playsinline muted hidden style="width:100%;max-width:480px;border-radius:6px"></video>
 <p class="muted" id="cammsg"></p>
-<script src="{{ url_for('static', filename='zxing/zxing-0.23.0.min.js') }}"></script>
+<script src="{{ url_for('static', filename='zxing-wasm/zxing-wasm-3.1.9-reader.js') }}"></script>
 <script>
 (() => {
   const f = document.getElementById('f'), v = document.getElementById('v'), msg = document.getElementById('cammsg');
-  let reader = null;
-  function stop() { if (reader) reader.reset(); reader = null; v.hidden = true; }
-  function start() {
-    if (reader) return stop();
-    reader = new ZXing.BrowserMultiFormatReader();
-    v.hidden = false; msg.textContent = 'Barcode vor die Kamera halten …';
-    reader.decodeFromConstraints({ video: { facingMode: 'environment' } }, v, (result) => {
-      if (!result) return;                     // ohne Treffer meldet ZXing jedes Bild, das ist kein Fehler
-      f.code.value = result.getText(); f.cam.value = '1'; stop(); f.submit();
-    }).catch((e) => { stop(); msg.textContent = 'Kamera nicht verfügbar: ' + (e && e.name || e) + ' (nur über HTTPS und mit Kamera-Erlaubnis)'; });
+  const wasm = {{ url_for('static', filename='zxing-wasm/zxing_reader.wasm')|tojson }};
+  // .wasm von der eigenen App statt vom voreingestellten CDN laden
+  ZXingWASM.prepareZXingModule({ overrides: { locateFile: (p, prefix) => p.endsWith('.wasm') ? wasm : prefix + p },
+                                 fireImmediately: true });
+  const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d', { willReadFrequently: true });
+  let stream = null;
+  function stop() { if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; v.hidden = true; }
+  async function scan() {
+    if (!stream) return;
+    if (v.videoWidth) {
+      canvas.width = v.videoWidth; canvas.height = v.videoHeight;
+      ctx.drawImage(v, 0, 0);
+      let found;
+      try {
+        found = await ZXingWASM.readBarcodes(ctx.getImageData(0, 0, canvas.width, canvas.height),
+                                             { formats: ['AllLinear'], tryHarder: true, maxNumberOfSymbols: 1 });
+      } catch (e) {
+        stop(); msg.textContent = 'Barcode-Erkennung nicht geladen: ' + (e && e.message || e); return;
+      }
+      if (found.length && found[0].isValid) {
+        f.code.value = found[0].text; f.cam.value = '1'; stop(); f.submit(); return;
+      }
+    }
+    requestAnimationFrame(scan);
+  }
+  async function start() {
+    if (stream) return stop();
+    try {
+      stream = await navigator.mediaDevices.getUserMedia(
+        { video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } });
+      v.srcObject = stream; v.hidden = false; await v.play();
+      msg.textContent = 'Barcode vor die Kamera halten …';
+      scan();
+    } catch (e) {
+      stop(); msg.textContent = 'Kamera nicht verfügbar: ' + (e && e.name || e) + ' (nur über HTTPS und mit Kamera-Erlaubnis)';
+    }
   }
   document.getElementById('cam').onclick = start;
   {# nach einem Kamera-Scan gleich weiterscannen, für die Inventur #}
