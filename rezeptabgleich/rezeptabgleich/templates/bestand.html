@@ -1,12 +1,34 @@
 {% extends "base.html" %}
 {% block title %}Bestand – Rezept-Abgleich{% endblock %}
 {% block content %}
-<form method="get" class="actions" style="margin-top:0">
-  {# Feld leer und normale Tastatur: nur so bietet iOS beim Antippen "Text scannen" an #}
+<form method="get" class="actions" style="margin-top:0" id="f">
   <input name="code" value="" autofocus autocomplete="off" enterkeyhint="search" placeholder="Barcode" aria-label="Barcode" style="flex:1;font-size:18px;padding:8px">
-  <button>Suchen</button>
+  <input type="hidden" name="cam" value="">
+  <button type="button" id="cam">Kamera</button>
+  <button class="secondary">Suchen</button>
 </form>
-<p class="muted">iPhone: ins leere Feld tippen und „Text scannen“ wählen, dann die Ziffern unter dem Barcode erfassen.</p>
+<video id="v" playsinline muted hidden style="width:100%;max-width:480px;border-radius:6px"></video>
+<p class="muted" id="cammsg"></p>
+<script src="{{ url_for('static', filename='zxing/zxing-0.23.0.min.js') }}"></script>
+<script>
+(() => {
+  const f = document.getElementById('f'), v = document.getElementById('v'), msg = document.getElementById('cammsg');
+  let reader = null;
+  function stop() { if (reader) reader.reset(); reader = null; v.hidden = true; }
+  function start() {
+    if (reader) return stop();
+    reader = new ZXing.BrowserMultiFormatReader();
+    v.hidden = false; msg.textContent = 'Barcode vor die Kamera halten …';
+    reader.decodeFromConstraints({ video: { facingMode: 'environment' } }, v, (result) => {
+      if (!result) return;                     // ohne Treffer meldet ZXing jedes Bild, das ist kein Fehler
+      f.code.value = result.getText(); f.cam.value = '1'; stop(); f.submit();
+    }).catch((e) => { stop(); msg.textContent = 'Kamera nicht verfügbar: ' + (e && e.name || e) + ' (nur über HTTPS und mit Kamera-Erlaubnis)'; });
+  }
+  document.getElementById('cam').onclick = start;
+  {# nach einem Kamera-Scan gleich weiterscannen, für die Inventur #}
+  {% if request.args.get('cam') == '1' %}start();{% endif %}
+})();
+</script>
 {% if error %}<div class="flash">{{ error }}</div>{% endif %}
 {% if item %}
 {% set qu = item.quantity_unit_stock %}
