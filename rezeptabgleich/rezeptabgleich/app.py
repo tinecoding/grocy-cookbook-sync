@@ -98,7 +98,9 @@ def create_app(cfg: Config | None = None, cookbook=None, grocy=None, store=None,
         products = sorted(gd.products.values(), key=lambda p: p["name"].lower())
         units = sorted(gd.units.values(), key=lambda u: u["name"].lower())
         locations = sorted(gd.locations.values(), key=lambda x: x["name"].lower())
+        stock = {int(s["product_id"]): float(s.get("amount_aggregated") or s["amount"]) for s in grocy.stock()}  # nur Produkte mit Bestand; aggregated zählt Unterprodukte zum Elternprodukt
         for ln in lines:
+            ln.stock = stock.get(ln.product_id, 0.0) if ln.product_id in gd.products else None
             ln.suggestion_ids = {int(p["id"]) for p, _ in ln.suggestions}
             top = ln.suggestions[0] if ln.suggestions else None
             if ln.product_id:

@@ -31,7 +31,9 @@
   {% for ln in lines %}
   {% set preselect = ln.preselect %}
   <tr class="{% if not ln.decided %}row-open{% endif %}">
-    <td>{{ ln.ing.raw }}{% if ln.ing.note %}<div class="muted">Zusatz: {{ ln.ing.note }}</div>{% endif %}</td>
+    <td>{{ ln.ing.raw }}{% if ln.ing.note %}<div class="muted">Zusatz: {{ ln.ing.note }}</div>{% endif %}
+      {% if ln.stock is not none %}{% set su = gd.units.get(gd.products[ln.product_id].qu_id_stock|int) %}
+      <div class="muted">{% if ln.stock > 0 %}Vorrat: {{ '%g'|format(ln.stock) }} {{ su.name if ln.stock == 1 else (su.name_plural or su.name) }}{% elif ln.action == 'always' %}Vorrat: nicht geprüft{% else %}<span class="badge b-open">fehlt</span>{% endif %}</div>{% endif %}</td>
     <td>
       <input type="hidden" name="edited_{{ ln.idx }}" value="{{ '1' if ln.overridden else '0' }}" id="ed{{ ln.idx }}">
       <input class="amt" name="amount_{{ ln.idx }}" value="{{ '%g'|format(ln.ing.amount) if ln.ing.amount is not none else '' }}" placeholder="–" oninput="ed{{ ln.idx }}.value='1'">

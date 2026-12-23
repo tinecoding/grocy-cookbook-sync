@@ -34,13 +34,14 @@ def overview(grocy, store, recipes, base_url: str = "") -> list[dict]:
     by_id = {int(t["grocy_recipe_id"]): folder for folder, t in store.transfers().items()}
     recs = {r.folder: r for r in recipes}
     units = {int(u["id"]): u.get("name", "") for u in grocy.quantity_units()}
+    stock_qu = {int(p["id"]): int(p["qu_id_stock"]) for p in grocy.products()}
     missing: dict[int, list[str]] = {}
-    for p in grocy.list("recipes_pos_resolved", ["need_fulfilled=0"]):
+    for p in grocy.list("recipes_pos_resolved"):   # Grocy-Filter need_fulfilled=0 liefert bei dieser View nichts
         rid = int(p["recipe_id"])
-        if rid in by_id:
+        if rid in by_id and not _truthy(p.get("need_fulfilled")):
             name = p.get("product_name") or f"Produkt {p.get('product_id')}"
             amt = p.get("missing_amount")
-            unit = units.get(int(p.get("qu_id") or 0), "")
+            unit = units.get(stock_qu.get(int(p.get("product_id") or 0), 0), "")  # missing_amount ist in der Bestandseinheit
             missing.setdefault(rid, []).append(f"{name} ({_num(amt)} {unit})".replace(" )", ")") if amt else name)
     out = []
     for f in grocy.recipes_fulfillment():
